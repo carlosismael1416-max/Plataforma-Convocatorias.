@@ -48,48 +48,45 @@
 
     .fi-sidebar .fi-sidebar-header-ctn,
     .fi-sidebar .fi-sidebar-header {
-        background: transparent;
-        box-shadow: none;
-    }
-
-    .fi-sidebar .fi-sidebar-header {
-        min-height: 64px;
-        padding: 0 16px;
+        min-height: 76px;
+        padding: 0 14px;
         border-bottom: 1px solid rgba(255, 255, 255, .08);
     }
 
     .itsva-logo {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
+        min-width: 0;
     }
 
-    .itsva-logo-marca {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        background: var(--itsva-acento);
-        color: #fff;
-        font: 700 14px var(--itsva-display);
+    .itsva-logo-escudo {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        object-fit: contain;
+        filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .35));
     }
 
     .itsva-logo-texto {
         display: flex;
         flex-direction: column;
+        gap: 2px;
+        min-width: 0;
         line-height: 1.15;
     }
 
     .itsva-logo-nombre {
         color: #fff;
-        font: 700 14px var(--itsva-display);
+        font: 700 16px var(--itsva-display);
+        letter-spacing: .02em;
     }
 
     .itsva-logo-sub {
         color: var(--itsva-sidebar-texto);
-        font-size: 10px;
+        font-size: 9.5px;
+        line-height: 1.25;
+        white-space: normal;
     }
 
     .itsva-rol {

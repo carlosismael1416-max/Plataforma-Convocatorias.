@@ -13,6 +13,7 @@
 </style>
 </head>
 <body>
+    @include('pdf.partials.membrete')
     <h1>Fondo de Aportaciones Múltiples {{ $anio }} · Integración de proyecto</h1>
     <p class="sub">{{ $propuesta->fam_plantel ?: 'Plantel sin registrar' }} · {{ $propuesta->titulo }}</p>
     @include('filament.docente.partials.infraestructura-resumen')

@@ -8,6 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $titulo }} | Convocatorias ITSVA</title>
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=dm-sans:400,500,600,700|inter:400,500,600&display=swap" rel="stylesheet">
     <style>
@@ -55,19 +56,16 @@
             gap: 12px;
         }
 
-        .marca-logo {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 40px;
-            height: 40px;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, .2);
-            font: 700 18px 'DM Sans', sans-serif;
+        .marca-escudo {
+            flex: none;
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
+            filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .35));
         }
 
-        .marca-nombre { font: 700 20px 'DM Sans', sans-serif; }
-        .marca-inst { color: #BFDBFE; font-size: 12px; }
+        .marca-nombre { font: 700 22px 'DM Sans', sans-serif; letter-spacing: .02em; }
+        .marca-inst { color: #DBEAFE; font-size: 13px; font-weight: 500; }
 
         .centro {
             display: flex;
@@ -136,9 +134,38 @@
 
         .panel-pie {
             display: flex;
+            align-items: center;
+            justify-content: space-between;
             gap: 24px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, .15);
             color: #BFDBFE;
             font-size: 12px;
+        }
+
+        /* El logo del TecNM es azul; sobre el panel se muestra en blanco. */
+        .panel-pie .tecnm {
+            height: 30px;
+            width: auto;
+            filter: brightness(0) invert(1);
+            opacity: .9;
+        }
+
+        /* Logos institucionales sobre el formulario: TecNM | ITSVA. */
+        .logos-inst {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .logos-inst .tecnm { height: 34px; width: auto; }
+        .logos-inst .separador { width: 1px; height: 36px; background: #CBD5E1; }
+        .logos-inst .escudo { height: 52px; width: 52px; object-fit: contain; }
+
+        .logos-inst .nombre {
+            color: #1A2C4E;
+            font: 600 12px/1.3 'DM Sans', sans-serif;
         }
 
         /* ---------- Formulario ---------- */
@@ -155,20 +182,6 @@
             width: 100%;
             max-width: 448px;
         }
-
-        .marca-movil {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 32px;
-        }
-
-        .marca-movil .marca-logo {
-            background: #1A4B8C;
-            color: #fff;
-        }
-
-        .marca-movil .marca-nombre { color: #1A2C4E; }
 
         .encabezado { margin-bottom: 32px; }
 
@@ -298,14 +311,14 @@
 
         @media (min-width: 1024px) {
             .panel { display: flex; }
-            .marca-movil { display: none; }
+            .logos-inst .nombre { display: none; }
         }
     </style>
 </head>
 <body>
     <aside class="panel">
         <div class="marca">
-            <span class="marca-logo">IT</span>
+            <img class="marca-escudo" src="{{ asset('images/itsva-escudo.png') }}" alt="Escudo del Instituto Tecnológico Superior de Valladolid" width="64" height="64">
             <div>
                 <div class="marca-nombre">ITSVA</div>
                 <div class="marca-inst">Instituto Tecnológico Superior de Valladolid</div>
@@ -344,17 +357,18 @@
         </div>
 
         <div class="panel-pie">
-            <span>© {{ now()->year }} ITSVA</span>
-            <span>•</span>
-            <span>Plataforma institucional</span>
+            <span>© {{ now()->year }} Instituto Tecnológico Superior de Valladolid</span>
+            <img class="tecnm" src="{{ asset('images/tecnm-logo.png') }}" alt="Tecnológico Nacional de México">
         </div>
     </aside>
 
     <main class="lado-form">
         <div class="form-ctn">
-            <div class="marca-movil">
-                <span class="marca-logo">IT</span>
-                <span class="marca-nombre display">ITSVA</span>
+            <div class="logos-inst">
+                <img class="tecnm" src="{{ asset('images/tecnm-logo.png') }}" alt="Tecnológico Nacional de México">
+                <span class="separador" aria-hidden="true"></span>
+                <img class="escudo" src="{{ asset('images/itsva-escudo.png') }}" alt="Escudo del Instituto Tecnológico Superior de Valladolid" width="52" height="52">
+                <span class="nombre">Instituto Tecnológico<br>Superior de Valladolid</span>
             </div>
 
             <div class="encabezado">
@@ -372,7 +386,7 @@
 
             {{ $slot }}
 
-            <p class="nota">Plataforma de uso exclusivo para personal del ITSVA</p>
+            <p class="nota">Plataforma de uso exclusivo para el personal del Instituto Tecnológico Superior de Valladolid</p>
         </div>
     </main>
 

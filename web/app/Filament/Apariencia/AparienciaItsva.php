@@ -33,7 +33,8 @@ class AparienciaItsva
             ->maxContentWidth(Width::Full)
             ->brandName('Convocatorias ITSVA')
             ->brandLogo(fn () => view('filament.itsva.logo'))
-            ->brandLogoHeight('2rem')
+            ->brandLogoHeight('2.75rem')
+            ->favicon(asset('favicon.png'))
             ->defaultAvatarProvider(AvatarIniciales::class)
             ->renderHook(
                 PanelsRenderHook::STYLES_AFTER,
