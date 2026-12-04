@@ -1,0 +1,29 @@
+[Unit]
+Description=API del motor de extracción ITSVA (FastAPI, puerto 8001)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vanessa
+Group=vanessa
+WorkingDirectory=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor
+
+# Solo 127.0.0.1: la API no tiene autenticación y únicamente
+# la consume Laravel en la misma máquina.
+ExecStart=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1
+
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor
+
+Restart=on-failure
+RestartSec=10
+
+# Picos medidos: descubrimiento ~60 MB, Scrapy ~140 MB, API ~60 MB.
+MemoryMax=512M
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

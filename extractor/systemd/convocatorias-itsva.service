@@ -1,0 +1,28 @@
+[Unit]
+Description=Ciclo automático de convocatorias ITSVA
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vanessa
+Group=vanessa
+WorkingDirectory=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor
+
+ExecStart=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/.venv/bin/python -m app.ejecutar_ciclo_automatico --cantidad-google 6 --max-dominios 5 --max-publicaciones 5
+# Si el ciclo falla, queda en la bitácora y el dashboard del admin lo muestra.
+ExecStopPost=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/.venv/bin/python /home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/scripts/registrar_fallo_ciclo.py
+
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor
+
+TimeoutStartSec=3600
+Restart=no
+# Picos medidos: descubrimiento ~60 MB, Scrapy ~140 MB, API ~60 MB.
+MemoryMax=1G
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

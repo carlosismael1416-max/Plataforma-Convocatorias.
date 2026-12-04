@@ -1,0 +1,12 @@
+[Unit]
+Description=Respaldo diario de la base de convocatorias ITSVA
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=vanessa
+Group=vanessa
+ExecStart=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/scripts/respaldar_bd.sh
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=256M
