@@ -6,7 +6,6 @@ use App\Filament\Concerns\ControlaMotor;
 use App\Models\BitacoraError;
 use App\Services\InterruptorMotor;
 use App\Models\EjecucionScraping;
-use App\Models\AjusteSistema;
 use App\Models\Fuente;
 use App\Models\User;
 use Filament\Notifications\Notification;
@@ -330,8 +329,8 @@ class MotorExtraccion extends Page
 
     /**
      * Carga inicial de convocatorias 2025-2026 (extractor/app/carga_inicial.py):
-     * la API la lanza sola al arrancar por primera vez; este botón la lanza
-     * (o la repite) a mano.
+     * es opcional y no arranca sola. El Dashboard la ofrece con selección de
+     * fuentes; este botón la lanza (o la repite) con todas las fuentes activas.
      */
     public function iniciarCargaInicial(bool $repetir = false): void
     {
@@ -363,24 +362,6 @@ class MotorExtraccion extends Page
             ->body('Corre en segundo plano y puede tardar varias horas. Recibirás una notificación al terminar.')
             ->success()
             ->send();
-    }
-
-    /** @return array{completada: bool, en_curso: bool, desde: ?\Illuminate\Support\Carbon} */
-    private function estadoCargaInicial(): array
-    {
-        $ajustes = AjusteSistema::query()
-            ->whereIn('clave', ['carga_inicial_2025_2026_completada', 'carga_inicial_2025_2026_en_curso'])
-            ->get()
-            ->keyBy('clave');
-
-        $enCurso = $ajustes->get('carga_inicial_2025_2026_en_curso');
-        $vigente = $enCurso && $enCurso->updated_at?->gt(now()->subHours(8));
-
-        return [
-            'completada' => $ajustes->get('carga_inicial_2025_2026_completada')?->valor === '1',
-            'en_curso' => (bool) $vigente,
-            'desde' => $vigente ? $enCurso->updated_at : null,
-        ];
     }
 
     public function getTitle(): string
@@ -596,7 +577,7 @@ class MotorExtraccion extends Page
         return $this->datosInterruptor() + [
             'apiDisponible' => $apiDisponible,
 
-            'cargaInicial' => $this->estadoCargaInicial(),
+            'cargaInicial' => \App\Services\CargaInicial::estado(),
 
             'fuenteContexto' =>
                 $fuenteContexto,

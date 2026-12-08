@@ -10,7 +10,7 @@
         ->first(fn ($item) => $item->isActive())
         ?->getLabel()
         ?? (is_string($pagina) && is_subclass_of($pagina, \Filament\Pages\Page::class) ? $pagina::getNavigationLabel() : null)
-        ?? 'Convocatorias ITSVA';
+        ?? 'Proyec Radar';
 
     $paginas = collect(filament()->getPages());
     $buscador = $paginas->first(fn (string $p): bool => class_basename($p) === 'BuscarConvocatorias');
@@ -44,6 +44,8 @@
     <h1 class="itsva-header-titulo">{{ $titulo }}</h1>
 
     <div class="itsva-header-acciones">
+        <img class="itsva-header-tecnm" src="{{ asset('images/tecnm-logo.png') }}" alt="Tecnológico Nacional de México" height="30">
+
         @if ($urlBusqueda)
             <form method="GET" action="{{ $urlBusqueda }}" class="itsva-header-busqueda" role="search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>

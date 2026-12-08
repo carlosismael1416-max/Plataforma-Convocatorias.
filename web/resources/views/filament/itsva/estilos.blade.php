@@ -48,48 +48,104 @@
 
     .fi-sidebar .fi-sidebar-header-ctn,
     .fi-sidebar .fi-sidebar-header {
-        background: transparent;
-        box-shadow: none;
-    }
-
-    .fi-sidebar .fi-sidebar-header {
-        min-height: 64px;
-        padding: 0 16px;
+        /* Filament fija la altura de la barra (4 rem); la marca tiene dos filas. */
+        height: auto;
+        min-height: 96px;
+        padding: 0 14px;
         border-bottom: 1px solid rgba(255, 255, 255, .08);
     }
 
+    /* Marca: Proyec Radar arriba; la institución (escudo + nombre) debajo. */
     .itsva-logo {
         display: flex;
-        align-items: center;
+        flex-direction: column;
         gap: 8px;
+        min-width: 0;
+        padding: 14px 0;
     }
 
-    .itsva-logo-marca {
-        display: inline-flex;
+    .fi-sidebar-header .fi-logo { height: auto !important; margin: 0; }
+
+    .itsva-logo-app,
+    .itsva-logo-inst {
+        display: flex;
         align-items: center;
-        justify-content: center;
+        min-width: 0;
+    }
+
+    .itsva-logo-app { gap: 10px; }
+    .itsva-logo-inst { gap: 8px; }
+
+    /* El radar es azul marino: sobre el menú oscuro va en un mosaico blanco. */
+    .itsva-logo-icono {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        background: #fff;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, .28);
+    }
+
+    .itsva-logo-icono img {
         width: 32px;
         height: 32px;
-        border-radius: 8px;
-        background: var(--itsva-acento);
-        color: #fff;
-        font: 700 14px var(--itsva-display);
-    }
-
-    .itsva-logo-texto {
-        display: flex;
-        flex-direction: column;
-        line-height: 1.15;
+        object-fit: contain;
     }
 
     .itsva-logo-nombre {
         color: #fff;
-        font: 700 14px var(--itsva-display);
+        font: 700 19px/1 var(--itsva-display);
+        letter-spacing: -.01em;
+        white-space: nowrap;
+    }
+
+    .itsva-logo-radar { color: #60A5FA; }
+
+    .itsva-logo-escudo {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        object-fit: contain;
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35));
     }
 
     .itsva-logo-sub {
         color: var(--itsva-sidebar-texto);
-        font-size: 10px;
+        font-size: 9.5px;
+        line-height: 1.25;
+        white-space: normal;
+    }
+
+    /* Pie de página de los paneles: Proyec Radar e instituciones. */
+    .itsva-pie {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 24px;
+        margin: 8px 24px 20px;
+        padding-top: 16px;
+        border-top: 1px solid var(--itsva-borde);
+        color: var(--itsva-texto-suave);
+        font-size: 12px;
+    }
+
+    .itsva-pie-app,
+    .itsva-pie-inst {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .itsva-pie-app img { height: 18px; width: auto; }
+    .itsva-pie-inst .tecnm { height: 22px; width: auto; }
+    .itsva-pie-inst .escudo { height: 28px; width: 28px; object-fit: contain; }
+    .itsva-pie-inst .separador { width: 1px; height: 22px; background: var(--itsva-borde); }
+
+    @media (max-width: 640px) {
+        .itsva-pie { justify-content: center; text-align: center; }
     }
 
     .itsva-rol {
@@ -324,6 +380,16 @@
         gap: 12px;
     }
 
+    /* Logo del TecNM antes de la búsqueda, separado por una línea fina. */
+    .itsva-header-tecnm {
+        height: 30px;
+        width: auto;
+        margin-right: 4px;
+        padding-right: 16px;
+        border-right: 1px solid rgba(26, 44, 78, .15);
+        box-sizing: content-box;
+    }
+
     .itsva-header-busqueda {
         position: relative;
         display: flex;
@@ -515,7 +581,8 @@
             padding-left: 64px;
         }
 
-        .itsva-header-busqueda {
+        .itsva-header-busqueda,
+        .itsva-header-tecnm {
             display: none;
         }
     }

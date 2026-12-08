@@ -1,0 +1,24 @@
+# Ciclo automático: descubre, extrae, valida y da seguimiento.
+[Unit]
+Description=Proyec Radar - ciclo automatico de convocatorias
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=radar
+Group=radar
+WorkingDirectory=/opt/proyec-radar/extractor
+ExecStart=/opt/proyec-radar/extractor/.venv/bin/python -m app.ejecutar_ciclo_automatico --cantidad-google 6 --max-dominios 5 --max-publicaciones 5
+# Si falla, queda en la bitácora y el Dashboard del administrador lo muestra.
+ExecStopPost=/opt/proyec-radar/extractor/.venv/bin/python /opt/proyec-radar/extractor/scripts/registrar_fallo_ciclo.py
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/opt/proyec-radar/extractor
+TimeoutStartSec=3600
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=1G
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal

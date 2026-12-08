@@ -620,17 +620,19 @@
 
         @include('filament.itsva.interruptor-motor')
 
-        {{-- Carga inicial 2025-2026 (una sola vez). --}}
+        {{-- Carga inicial 2025-2026 (opcional; con selección de fuentes en el Dashboard). --}}
         <div class="card" style="margin: 16px 0; padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
             <div style="min-width: 0">
                 <strong style="font-size: 14px">Carga inicial de convocatorias 2025-2026</strong>
                 <div style="font-size: 12px; color: #475569; margin-top: 4px">
                     @if ($cargaInicial['en_curso'])
                         ⏳ En curso desde {{ $cargaInicial['desde']?->format('d/m/Y H:i') }}. Corre en segundo plano; te llegará una notificación al terminar.
+                    @elseif ($cargaInicial['omitida'])
+                        Se omitió desde el Dashboard. Puedes hacerla aquí con todas las fuentes activas.
                     @elseif ($cargaInicial['completada'])
-                        ✓ Ya se hizo. Busca en todas las fuentes activas las convocatorias de 2025 y 2026, vigentes y cerradas.
+                        ✓ Ya se hizo. Busca en las fuentes activas las convocatorias de 2025 y 2026, vigentes y cerradas.
                     @else
-                        Pendiente. Se lanza sola cuando arranca la API del extractor; también puedes iniciarla aquí.
+                        Pendiente y opcional. En el Dashboard puedes elegir qué fuentes descargar u omitirla.
                     @endif
                 </div>
             </div>

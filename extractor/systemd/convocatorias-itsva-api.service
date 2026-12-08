@@ -9,8 +9,9 @@ User=vanessa
 Group=vanessa
 WorkingDirectory=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor
 
-# Solo 127.0.0.1: la API no tiene autenticación y únicamente
-# la consume Laravel en la misma máquina.
+# Solo 127.0.0.1. Las rutas internas no tienen autenticación y solo las
+# usa Laravel en la misma máquina; /api/v1 (consulta) pide token y Nginx
+# publica únicamente esa ruta (servidor/nginx-proyec-radar.conf).
 ExecStart=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1
 
 Environment=PYTHONUNBUFFERED=1
@@ -19,8 +20,9 @@ Environment=PYTHONPATH=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/
 Restart=on-failure
 RestartSec=10
 
-# Picos medidos: descubrimiento ~60 MB, Scrapy ~140 MB, API ~60 MB.
-MemoryMax=512M
+# La descarga inicial corre dentro de este servicio: pico medido
+# ~430 MB por ronda más ~200 MB del lector de páginas (8-dic-2026).
+MemoryMax=1G
 
 StandardOutput=journal
 StandardError=journal

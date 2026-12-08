@@ -94,9 +94,7 @@
 
 <body>
 
-    <div class="institution">
-        Instituto Tecnológico Superior de Valladolid
-    </div>
+    @include('pdf.partials.membrete')
 
     <h1>
         {{ $reporte['titulo'] }}

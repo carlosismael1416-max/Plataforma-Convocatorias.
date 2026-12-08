@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
                 $minutos = config('auth.passwords.users.expire', 60);
 
                 return (new MailMessage)
-                    ->subject('Restablecer tu contraseña | Convocatorias ITSVA')
+                    ->subject('Restablecer tu contraseña | Proyec Radar')
                     ->greeting('Hola')
                     ->line('Recibimos una solicitud para restablecer la contraseña de tu cuenta en la Plataforma de Gestión de Convocatorias del ITSVA.')
                     ->action(

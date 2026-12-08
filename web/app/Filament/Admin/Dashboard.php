@@ -9,6 +9,7 @@ use App\Filament\Resources\Convocatorias\ConvocatoriaResource;
 use App\Filament\Resources\Fuentes\FuenteResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Concerns\ControlaMotor;
+use App\Filament\Concerns\GestionaCargaInicial;
 use App\Models\User;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Illuminate\Support\Carbon;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Http;
 class Dashboard extends BaseDashboard
 {
     use ControlaMotor;
+    use GestionaCargaInicial;
 
     protected string $view = 'filament.admin.dashboard';
 
@@ -66,7 +68,7 @@ class Dashboard extends BaseDashboard
             ->where('created_at', '>=', now()->subWeek())
             ->count();
 
-        return $this->datosInterruptor() + [
+        return $this->datosInterruptor() + $this->datosCargaInicial() + [
             'nombre' => trim($usuario->name . ' ' . ($usuario->apellidos ?? '')),
             'fecha' => $hoy->copy()->locale('es')->isoFormat('D [de] MMMM [de] YYYY'),
 

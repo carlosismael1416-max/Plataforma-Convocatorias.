@@ -1,6 +1,7 @@
 import contextlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -19,19 +20,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
-@contextlib.asynccontextmanager
-async def ciclo_de_vida(_app):
-    # Primer arranque: la carga inicial 2025-2026 corre en segundo plano
-    # (una sola vez; app/carga_inicial.py lleva la bandera).
-    try:
-        lanzar_carga_inicial_si_falta()
-    except Exception as error:  # la API arranca aunque la base no responda
-        print("Carga inicial no lanzada:", error)
-    yield
-
-
+# La carga inicial 2025-2026 ya NO arranca sola al levantar la API: es
+# opcional y el administrador la lanza (o la omite) desde el Dashboard.
 app = FastAPI(
-    lifespan=ciclo_de_vida,
     title="Motor de Extracción ITSVA",
     version="0.3.0",
     description=(
@@ -39,6 +30,14 @@ app = FastAPI(
         "de convocatorias"
     ),
 )
+
+
+# API pública de consulta (solo lectura, con token): app/api_consulta.py.
+# Las demás rutas de este archivo son internas: solo la web las llama
+# desde el mismo servidor (127.0.0.1) y Nginx no las publica.
+from app.api_consulta import router as router_consulta  # noqa: E402
+
+app.include_router(router_consulta)
 
 
 class EjecutarFuenteRequest(BaseModel):
@@ -581,8 +580,18 @@ def procesar_descubrimiento_ahora(descubrimiento_id: int):
     }
 
 
-def lanzar_carga_inicial_si_falta(forzar: bool = False) -> int | None:
-    """Lanza app.carga_inicial en segundo plano si falta. Devuelve el PID."""
+class CargaInicialRequest(BaseModel):
+    # None = todas las fuentes activas.
+    fuentes: list[int] | None = Field(default=None, max_length=200)
+    noticias: bool = True
+
+
+def lanzar_carga_inicial_si_falta(
+    forzar: bool = False,
+    fuentes: list[int] | None = None,
+    noticias: bool = True,
+) -> int | None:
+    """Lanza app.carga_inicial en segundo plano (un proceso aparte, de baja prioridad). Devuelve el PID."""
     from app.carga_inicial import pendiente
 
     if not forzar and not pendiente():
@@ -593,6 +602,13 @@ def lanzar_carga_inicial_si_falta(forzar: bool = False) -> int | None:
 
     registro = open(BASE_DIR / "carga_inicial.log", "ab")
     comando = [sys.executable, "-m", "app.carga_inicial"] + (["--forzar"] if forzar else [])
+    if fuentes is not None:
+        comando += ["--fuentes", ",".join(str(int(f)) for f in fuentes)]
+    if not noticias:
+        comando.append("--sin-noticias")
+    # Prioridad baja: si el servidor está ocupado, la web va primero.
+    if shutil.which("nice"):
+        comando = ["nice", "-n", "10"] + comando
 
     proceso = subprocess.Popen(
         comando,
@@ -618,7 +634,7 @@ def estado_carga_inicial():
 
 
 @app.post("/carga-inicial", status_code=202)
-def iniciar_carga_inicial(forzar: bool = False):
+def iniciar_carga_inicial(forzar: bool = False, datos: CargaInicialRequest | None = None):
     """Lanza la carga inicial (o la repite con forzar=true) en segundo plano."""
     from app.carga_inicial import estado
 
@@ -633,7 +649,12 @@ def iniciar_carga_inicial(forzar: bool = False):
     if not motor_activo():
         raise HTTPException(status_code=409, detail="El motor está apagado.")
 
-    pid = lanzar_carga_inicial_si_falta(forzar=True)
+    datos = datos or CargaInicialRequest()
+
+    if datos.fuentes is not None and not datos.fuentes and not datos.noticias:
+        raise HTTPException(status_code=422, detail="Elige al menos una fuente o las noticias.")
+
+    pid = lanzar_carga_inicial_si_falta(forzar=True, fuentes=datos.fuentes, noticias=datos.noticias)
 
     return {"status": "accepted", "message": "La carga inicial empezó en segundo plano.", "process_id": pid}
 

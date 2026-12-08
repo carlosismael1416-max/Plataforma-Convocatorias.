@@ -1,7 +1,7 @@
 {{--
     Oficio de solicitud para el FAM (Etapa 1 del SISAD), según el ejemplo del
-    TecNM. Es un borrador para imprimir en hoja membretada, completar y firmar:
-    los nombres de los proyectos deben coincidir con los registrados.
+    TecNM. Lleva el membrete TecNM | ITSVA; es un borrador para completar y
+    firmar: los nombres de los proyectos deben coincidir con los registrados.
 --}}
 @php
     $dinero = fn ($monto) => '$' . number_format((int) $monto);
@@ -29,6 +29,7 @@
 </style>
 </head>
 <body>
+    @include('pdf.partials.membrete')
     <div class="derecha oficio">
         ______________, a ____ de ______________ de {{ now()->year }}<br>
         Oficio No. {{ $propuesta->fam_numero_oficio ?: '______________' }}<br>

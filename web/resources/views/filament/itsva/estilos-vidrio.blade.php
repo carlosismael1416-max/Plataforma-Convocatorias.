@@ -202,10 +202,6 @@
         border-bottom-color: rgba(255, 255, 255, .07);
     }
 
-    html body.fi-body .itsva-logo-marca {
-        border-radius: 12px;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 4px 14px rgba(37, 99, 235, .45);
-    }
 
     html body.fi-body .itsva-rol {
         border-radius: 999px;
@@ -1634,7 +1630,7 @@
     }
 
     html body.fi-body .itsva-logo-sub {
-        letter-spacing: .04em;
+        letter-spacing: .01em;
     }
 
     /* ---------- Enlaces ---------- */
