@@ -13,7 +13,12 @@ DESTINO="${RESPALDOS_DIR:-$HOME/respaldos/convocatorias-itsva}"
 # Credenciales desde extractor/.env (sin imprimirlas).
 leer() { grep -E "^$1=" "$BASE_DIR/.env" | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
 
-export PGHOST="$(leer DB_HOST)" PGPORT="$(leer DB_PORT)" PGUSER="$(leer DB_USERNAME)" PGPASSWORD="$(leer DB_PASSWORD)"
+# El motor (radar_motor) no puede leer usuarios ni propuestas: en el
+# servidor el respaldo usa RESPALDO_DB_USERNAME (el dueño, radar_web).
+USUARIO="$(leer RESPALDO_DB_USERNAME)"; CLAVE="$(leer RESPALDO_DB_PASSWORD)"
+[ -n "$USUARIO" ] || { USUARIO="$(leer DB_USERNAME)"; CLAVE="$(leer DB_PASSWORD)"; }
+
+export PGHOST="$(leer DB_HOST)" PGPORT="$(leer DB_PORT)" PGUSER="$USUARIO" PGPASSWORD="$CLAVE"
 BASE="$(leer DB_DATABASE)"
 
 mkdir -p "$DESTINO/diario" "$DESTINO/semanal"

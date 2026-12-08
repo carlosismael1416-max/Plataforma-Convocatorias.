@@ -1,0 +1,11 @@
+[Unit]
+Description=Proyec Radar - ciclo cada 6 horas
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:00:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=proyec-radar-ciclo.service
+
+[Install]
+WantedBy=timers.target

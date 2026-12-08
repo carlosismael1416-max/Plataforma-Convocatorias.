@@ -32,6 +32,14 @@ app = FastAPI(
 )
 
 
+# API pública de consulta (solo lectura, con token): app/api_consulta.py.
+# Las demás rutas de este archivo son internas: solo la web las llama
+# desde el mismo servidor (127.0.0.1) y Nginx no las publica.
+from app.api_consulta import router as router_consulta  # noqa: E402
+
+app.include_router(router_consulta)
+
+
 class EjecutarFuenteRequest(BaseModel):
     fuente_id: int = Field(
         gt=0,
