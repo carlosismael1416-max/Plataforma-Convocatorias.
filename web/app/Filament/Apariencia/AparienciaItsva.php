@@ -31,9 +31,9 @@ class AparienciaItsva
             ->font('Inter')
             ->sidebarWidth('15rem')
             ->maxContentWidth(Width::Full)
-            ->brandName('Convocatorias ITSVA')
+            ->brandName('Proyec Radar')
             ->brandLogo(fn () => view('filament.itsva.logo'))
-            ->brandLogoHeight('2.75rem')
+            ->brandLogoHeight('auto')
             ->favicon(asset('favicon.png'))
             ->defaultAvatarProvider(AvatarIniciales::class)
             ->renderHook(
@@ -51,6 +51,10 @@ class AparienciaItsva
             ->renderHook(
                 PanelsRenderHook::CONTENT_BEFORE,
                 fn () => view('filament.itsva.header')
+            )
+            ->renderHook(
+                PanelsRenderHook::FOOTER,
+                fn () => view('filament.itsva.pie')
             );
     }
 }

@@ -408,12 +408,13 @@ SEGUNDOS_MIN_FUENTE = 420
 LIMITE_FUENTES = 30
 
 
-def fuentes_pendientes(conexion) -> list[dict]:
+def fuentes_pendientes(conexion, solo: list[int] | None = None) -> list[dict]:
     """
     Fuentes oficiales activas, configuradas a mano, que ya cumplieron
     su frecuencia (frecuencia_scraping en minutos; 1440 si no tiene).
     Se omiten las que requieren JavaScript (bajo consumo, sin
     navegador) y las creadas automáticamente al publicar descubrimientos.
+    Con `solo`, únicamente esas fuentes (carga inicial con selección).
     """
 
     with conexion.cursor() as cursor:
@@ -429,13 +430,15 @@ def fuentes_pendientes(conexion) -> list[dict]:
               AND COALESCE(selector_config->>'creada_automaticamente', 'false') <> 'true'
               -- Los programas anuales (FAM) los revisa app/programas_anuales.py.
               AND selector_config->>'programa_anual' IS NULL
+              AND (%(solo)s::bigint[] IS NULL OR id = ANY(%(solo)s::bigint[]))
               AND (
                   ultima_ejecucion IS NULL
                   OR ultima_ejecucion
                       < NOW() - make_interval(mins => COALESCE(frecuencia_scraping, 1440))
               )
             ORDER BY ultima_ejecucion NULLS FIRST, id
-            """
+            """,
+            {"solo": solo},
         )
 
         return [
@@ -503,6 +506,7 @@ def ejecutar_fuentes_oficiales(
     *,
     terminar_antes_de: float,
     limite: int = LIMITE_FUENTES,
+    solo_fuentes: list[int] | None = None,
 ) -> dict:
     """
     Extrae las convocatorias de las fuentes oficiales configuradas.
@@ -513,7 +517,7 @@ def ejecutar_fuentes_oficiales(
     conexion = conectar()
 
     try:
-        fuentes = fuentes_pendientes(conexion)
+        fuentes = fuentes_pendientes(conexion, solo_fuentes)
     finally:
         conexion.close()
 
@@ -586,6 +590,8 @@ def ejecutar_ciclo(
     max_publicaciones: int,
     limite_fuentes: int = LIMITE_FUENTES,
     max_revalidaciones: int | None = None,
+    solo_fuentes: list[int] | None = None,
+    con_descubrimiento: bool = True,
 ) -> dict:
     terminar_antes_de = (
         time.monotonic()
@@ -653,12 +659,13 @@ def ejecutar_ciclo(
             "FASE 1/6: DESCUBRIMIENTO"
         )
 
-        descubrimiento = (
-            ejecutar_descubridor(
-                cantidad_google,
-                max_dominios,
-            )
-        )
+        # La carga inicial puede pedir solo fuentes oficiales: sin
+        # búsqueda de noticias ni evaluación de dominios nuevos.
+        if con_descubrimiento:
+            descubrimiento = ejecutar_descubridor(cantidad_google, max_dominios)
+        else:
+            print("Omitido (la carga inicial pidió solo fuentes oficiales).")
+            descubrimiento = {"ok": True, "codigo": 0, "error": None, "salida": "", "duracion_segundos": 0, "omitido": True}
 
         print(
             "Descubridor:",
@@ -785,6 +792,7 @@ def ejecutar_ciclo(
             terminar_antes_de=
                 terminar_antes_de,
             limite=limite_fuentes,
+            solo_fuentes=solo_fuentes,
         )
 
         print("Fuentes consultadas:", fuentes["consultadas"])
@@ -1011,9 +1019,22 @@ def main() -> None:
         default=None,
     )
 
+    # Carga inicial con selección (app/carga_inicial.py corre cada ronda
+    # como proceso aparte y lee el resultado de --resultado-json).
+    parser.add_argument("--solo-fuentes", default=None, help="Ids separados por coma.")
+    parser.add_argument("--sin-descubrimiento", action="store_true")
+    parser.add_argument("--resultado-json", default=None)
+
     args = parser.parse_args()
 
+    solo_fuentes = None
+    if args.solo_fuentes is not None:
+        solo_fuentes = sorted({int(x) for x in args.solo_fuentes.split(",") if x.strip()})
+
     resultado = ejecutar_ciclo(
+        solo_fuentes=solo_fuentes,
+        con_descubrimiento=not args.sin_descubrimiento,
+
         cantidad_google=max(
             1,
             min(
@@ -1046,6 +1067,12 @@ def main() -> None:
             else None
         ),
     )
+
+    if args.resultado_json:
+        Path(args.resultado_json).write_text(
+            json.dumps({"estado": resultado.get("estado")}),
+            encoding="utf-8",
+        )
 
     if (
         resultado.get(

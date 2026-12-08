@@ -15,19 +15,28 @@ días: el historial quedaría casi vacío. La carga inicial:
 4. Avisa a los administradores con los conteos y marca
    ajustes_sistema.carga_inicial_2025_2026_completada = 1.
 
-Corre en segundo plano: la API la lanza al arrancar si la bandera no
-está (app/main.py) y también se puede correr a mano:
+Es OPCIONAL: no arranca sola. El administrador la lanza desde el
+Dashboard (eligiendo qué fuentes leer y si incluir la búsqueda de
+noticias) o la omite; en ambos casos la bandera queda en 1 y la tarjeta
+desaparece. También se puede correr a mano:
 
-    .venv/bin/python -m app.carga_inicial            # si falta
-    .venv/bin/python -m app.carga_inicial --forzar   # aunque ya se hizo
+    .venv/bin/python -m app.carga_inicial                    # todas las fuentes
+    .venv/bin/python -m app.carga_inicial --fuentes 1,4,7    # solo esas
+    .venv/bin/python -m app.carga_inicial --sin-noticias     # sin Google News
+    .venv/bin/python -m app.carga_inicial --forzar           # aunque ya se hizo
 
-Si el administrador apaga el motor, la carga se detiene sin marcarse
-como completada y se retoma la próxima vez que arranque la API.
+Consumo: un solo proceso a la vez (el candado del ciclo impide que corra
+junto al ciclo de 6 h), fuentes una tras otra y, dentro de cada fuente,
+1 petición a la vez con 2 s de pausa (Scrapy, app/spiders/convocatorias.py).
+
+Si el administrador apaga el motor o algo falla, la carga se detiene sin
+marcarse como completada y la tarjeta del Dashboard vuelve a ofrecerla.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -44,6 +53,8 @@ load_dotenv(BASE_DIR / ".env")
 
 CLAVE_COMPLETADA = "carga_inicial_2025_2026_completada"
 CLAVE_EN_CURSO = "carga_inicial_2025_2026_en_curso"
+# Qué pidió el administrador (ids de fuentes y si incluyó noticias).
+CLAVE_SELECCION = "carga_inicial_2025_2026_seleccion"
 
 # Una carga «en curso» más vieja que esto se considera interrumpida.
 HORAS_EN_CURSO_MAXIMAS = 8
@@ -155,8 +166,60 @@ def nuevas_sin_validar(cursor) -> int:
     return cursor.fetchone()[0]
 
 
-def ejecutar(forzar: bool = False) -> dict:
-    from app.ejecutar_ciclo_automatico import ejecutar_ciclo
+# Tope por ronda: el ciclo ya limita cada fase; esto solo evita un proceso colgado.
+SEGUNDOS_MAXIMOS_RONDA = 3 * 3600
+
+
+def ronda_en_proceso_aparte(
+    *,
+    cantidad_google: int,
+    max_dominios: int,
+    max_publicaciones: int,
+    limite_fuentes: int,
+    max_revalidaciones: int,
+    solo_fuentes: list[int] | None,
+    con_descubrimiento: bool,
+) -> dict:
+    """
+    Corre una ronda del ciclo (app.ejecutar_ciclo_automatico) como proceso
+    aparte: al terminar, el sistema recupera toda su memoria y la carga
+    inicial se queda en unas decenas de MB entre rondas.
+    """
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="carga_inicial_") as carpeta:
+        salida = Path(carpeta) / "resultado.json"
+        comando = [
+            sys.executable, "-m", "app.ejecutar_ciclo_automatico",
+            "--cantidad-google", str(cantidad_google),
+            "--max-dominios", str(max_dominios),
+            "--max-publicaciones", str(max_publicaciones),
+            "--limite-fuentes", str(limite_fuentes),
+            "--max-revalidaciones", str(max_revalidaciones),
+            "--resultado-json", str(salida),
+        ]
+        if solo_fuentes is not None:
+            comando += ["--solo-fuentes", ",".join(str(f) for f in solo_fuentes)]
+        if not con_descubrimiento:
+            comando.append("--sin-descubrimiento")
+
+        try:
+            proceso = subprocess.run(comando, cwd=BASE_DIR, timeout=SEGUNDOS_MAXIMOS_RONDA)
+        except subprocess.TimeoutExpired:
+            return {"estado": "TIEMPO_AGOTADO"}
+
+        if salida.exists():
+            return json.loads(salida.read_text(encoding="utf-8"))
+
+        return {"estado": "FALLIDO", "codigo": proceso.returncode}
+
+
+def ejecutar(forzar: bool = False, fuentes: list[int] | None = None, noticias: bool = True) -> dict:
+    """
+    fuentes: ids de fuentes oficiales a leer (None = todas las activas).
+    noticias: incluir la búsqueda en Google News y los dominios nuevos.
+    """
     from app.interruptor_motor import motor_activo
 
     with conectar() as conexion, conexion.cursor() as cursor:
@@ -174,18 +237,32 @@ def ejecutar(forzar: bool = False) -> dict:
             return {"estado": "MOTOR_APAGADO"}
 
         guardar_ajuste(cursor, CLAVE_EN_CURSO, datetime.now().isoformat(timespec="seconds"))
+        guardar_ajuste(
+            cursor,
+            CLAVE_SELECCION,
+            json.dumps({"fuentes": fuentes, "noticias": noticias}),
+        )
         antes = conteos(cursor)
+        alcance = (
+            "todas las fuentes activas" if fuentes is None
+            else f"{len(fuentes)} fuente(s) elegida(s)" if fuentes
+            else "ninguna fuente oficial"
+        ) + (" y las noticias de Google" if noticias else "")
         notificar_administradores(
             cursor,
             "Empezó la carga inicial de convocatorias 2025-2026",
-            "El motor está buscando en todas las fuentes activas las convocatorias de 2025 y 2026, "
-            f"vigentes y cerradas. Puede tardar varias horas. Hoy hay {antes['vigentes']} vigentes "
+            f"El motor está buscando en {alcance} las convocatorias de 2025 y 2026, "
+            f"vigentes y cerradas. Puede tardar un buen rato. Hoy hay {antes['vigentes']} vigentes "
             f"y {antes['historial']} en el historial; te avisaremos al terminar.",
         )
-        # Todas las fuentes activas cuentan como pendientes de leer, y se
-        # leen completas aunque su listado no haya cambiado.
+        # Las fuentes elegidas cuentan como pendientes de leer, y se leen
+        # completas aunque su listado no haya cambiado.
         cursor.execute(
-            "UPDATE fuentes SET ultima_ejecucion = NULL, huella_listado = NULL WHERE activa = TRUE"
+            """
+            UPDATE fuentes SET ultima_ejecucion = NULL, huella_listado = NULL
+            WHERE activa = TRUE AND (%(solo)s::bigint[] IS NULL OR id = ANY(%(solo)s::bigint[]))
+            """,
+            {"solo": fuentes},
         )
         conexion.commit()
 
@@ -204,12 +281,14 @@ def ejecutar(forzar: bool = False) -> dict:
 
             resultado = None
             for _ in range(INTENTOS_CANDADO):
-                resultado = ejecutar_ciclo(
+                resultado = ronda_en_proceso_aparte(
                     cantidad_google=15 if ronda == 1 else 6,
                     max_dominios=10 if ronda == 1 else 5,
                     max_publicaciones=20,
                     limite_fuentes=50,
                     max_revalidaciones=30,
+                    solo_fuentes=fuentes,
+                    con_descubrimiento=noticias,
                 )
                 if resultado.get("estado") != "YA_EN_EJECUCION":
                     break
@@ -271,9 +350,15 @@ def ejecutar(forzar: bool = False) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Carga inicial de convocatorias 2025-2026 (una sola vez).")
     parser.add_argument("--forzar", action="store_true", help="Repetirla aunque ya se haya hecho.")
+    parser.add_argument("--fuentes", default=None, help="Ids de fuentes separados por coma (por omisión, todas).")
+    parser.add_argument("--sin-noticias", action="store_true", help="No buscar en Google News.")
     args = parser.parse_args()
 
-    resultado = ejecutar(forzar=args.forzar)
+    fuentes = None
+    if args.fuentes is not None:
+        fuentes = sorted({int(x) for x in args.fuentes.split(",") if x.strip()})
+
+    resultado = ejecutar(forzar=args.forzar, fuentes=fuentes, noticias=not args.sin_noticias)
     sys.exit(0 if resultado["estado"] in ("COMPLETADA", "YA_COMPLETADA", "EN_CURSO", "MOTOR_APAGADO") else 1)
 
 
