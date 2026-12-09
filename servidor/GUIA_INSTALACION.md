@@ -5,6 +5,10 @@ de Valladolid. Esta guía instala todo en **un solo servidor Ubuntu 24.04**,
 paso a paso. Los comandos se copian tal cual; lo que va entre `<…>` se
 cambia por el valor real.
 
+> ¿Nunca has administrado un servidor? Usa [`GUIA_PRINCIPIANTES.md`](GUIA_PRINCIPIANTES.md):
+> el mismo procedimiento explicado paso a paso, con las contraseñas generadas
+> automáticamente y una comprobación al final de cada paso.
+
 ---
 
 ## 0. Qué se instala y cómo se conecta
@@ -104,12 +108,12 @@ Todo corre con un usuario sin privilegios llamado `radar`.
 
 ```bash
 sudo adduser --system --group --no-create-home --home /opt/proyec-radar --shell /bin/bash radar
-sudo git clone https://github.com/carlosismael1416-max/Plataforma-Convocatorias..git /opt/proyec-radar
+sudo git clone https://github.com/carlosismael1416-max/Plataforma-Convocatorias. /opt/proyec-radar
 sudo chown -R radar:radar /opt/proyec-radar
 ls /opt/proyec-radar      # debe mostrar: extractor  servidor  web
 ```
 
-> El **punto doble** de la URL es correcto: el repositorio se llama `Plataforma-Convocatorias.` (termina en punto) y Git le agrega `.git`. La misma URL con un solo punto da *repository not found*. El repositorio es público; no pide usuario ni contraseña.
+> El **punto final** de la URL es parte del nombre del repositorio (`Plataforma-Convocatorias.`); no lleva `.git`. Sin ese punto GitHub responde *repository not found*. El repositorio es público; no pide usuario ni contraseña.
 
 > La web y el extractor deben quedar **uno junto al otro** (`/opt/proyec-radar/web` y `/opt/proyec-radar/extractor`): la web lee el reporte del ciclo en `../extractor/`.
 
