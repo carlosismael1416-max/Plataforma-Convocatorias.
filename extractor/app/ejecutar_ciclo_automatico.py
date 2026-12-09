@@ -617,6 +617,26 @@ def ejecutar_ciclo(
 
         return resultado
 
+    # ¿La base tiene las migraciones que esta versión necesita? Si no, se
+    # avisa con la solución en lugar de fallar a media ejecución.
+    from app.esquema import BaseDesactualizada, verificar_esquema
+
+    try:
+        conexion_esquema = conectar()
+        try:
+            verificar_esquema(conexion_esquema)
+        finally:
+            conexion_esquema.close()
+    except BaseDesactualizada as error:
+        ahora = datetime.now().astimezone().isoformat()
+        resultado = {"estado": "FALLIDO", "inicio": ahora, "fin": ahora, "mensaje": str(error)}
+        (BASE_DIR / "ciclo_automatico_ultimo.json").write_text(
+            json.dumps(resultado, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        print("ERROR:", error, file=sys.stderr)
+        return resultado
+
     conexion_lock = conectar()
 
     if not adquirir_lock(
@@ -1085,6 +1105,12 @@ def main() -> None:
                 "mensaje"
             ]
         )
+
+    # Con la base desactualizada el ciclo no puede trabajar: código 1 para
+    # que systemd lo marque como fallido (y registrar_fallo_ciclo.py lo
+    # anote en la bitácora).
+    if resultado.get("estado") == "FALLIDO":
+        sys.exit(1)
 
 
 if __name__ == "__main__":

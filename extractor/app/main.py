@@ -33,10 +33,14 @@ app = FastAPI(
 
 
 # API pública de consulta (solo lectura, con token): app/api_consulta.py.
-# Las demás rutas de este archivo son internas: solo la web las llama
-# desde el mismo servidor (127.0.0.1) y Nginx no las publica.
+# Las demás rutas de este archivo controlan el motor: solo Laravel las
+# llama desde el mismo servidor. app/acceso_interno.py rechaza cualquier
+# petición de control que no venga directo de 127.0.0.1 (o que pase por
+# Nginx) y, si está configurado, exige EXTRACTOR_TOKEN_INTERNO.
+from app.acceso_interno import SoloControlLocal  # noqa: E402
 from app.api_consulta import router as router_consulta  # noqa: E402
 
+app.add_middleware(SoloControlLocal)
 app.include_router(router_consulta)
 
 
@@ -649,6 +653,8 @@ def iniciar_carga_inicial(forzar: bool = False, datos: CargaInicialRequest | Non
     if not motor_activo():
         raise HTTPException(status_code=409, detail="El motor está apagado.")
 
+    exigir_base_actualizada()
+
     datos = datos or CargaInicialRequest()
 
     if datos.fuentes is not None and not datos.fuentes and not datos.noticias:
@@ -659,13 +665,48 @@ def iniciar_carga_inicial(forzar: bool = False, datos: CargaInicialRequest | Non
     return {"status": "accepted", "message": "La carga inicial empezó en segundo plano.", "process_id": pid}
 
 
+def revisar_base() -> str | None:
+    """Mensaje si la base no tiene las migraciones que esta versión necesita."""
+    from app.esquema import faltantes, mensaje_desactualizada
+
+    try:
+        conexion = psycopg.connect(
+            host=os.getenv("DB_HOST", "127.0.0.1"),
+            port=int(os.getenv("DB_PORT", "5432")),
+            dbname=os.environ["DB_DATABASE"],
+            user=os.environ["DB_USERNAME"],
+            password=os.environ["DB_PASSWORD"],
+            connect_timeout=5,
+        )
+    except (psycopg.Error, KeyError):
+        return None  # sin base no se puede saber; /db-check lo diagnostica
+
+    try:
+        lista = faltantes(conexion)
+    finally:
+        conexion.close()
+
+    return mensaje_desactualizada(lista) if lista else None
+
+
+def exigir_base_actualizada() -> None:
+    mensaje = revisar_base()
+    if mensaje:
+        raise HTTPException(status_code=409, detail=mensaje)
+
+
 @app.get("/health")
 def health():
-    return {
+    aviso = revisar_base()
+    respuesta = {
         "status": "ok",
         "service": "motor-extraccion-itsva",
         "version": "0.3.0",
+        "base_actualizada": aviso is None,
     }
+    if aviso:
+        respuesta["aviso"] = aviso
+    return respuesta
 
 
 @app.get("/db-check")
@@ -710,6 +751,8 @@ def ejecutar_scraping(
                 "Enciéndelo desde el panel de administración."
             ),
         )
+
+    exigir_base_actualizada()
 
     try:
         fuente = obtener_fuente(

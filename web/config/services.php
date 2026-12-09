@@ -41,6 +41,10 @@ return [
             'EXTRACTOR_API_URL',
             'http://127.0.0.1:8001'
         ),
+        // Token del control del motor (X-Token-Interno). Mismo valor que
+        // EXTRACTOR_TOKEN_INTERNO en extractor/.env; distinto del token de
+        // la API pública de consulta. Lo agrega AppServiceProvider.
+        'token' => env('EXTRACTOR_TOKEN_INTERNO'),
     ],
 
 ];

@@ -46,7 +46,7 @@ class ApiConsultaTest(unittest.TestCase):
     TOKEN = "token-de-prueba-123"
 
     def setUp(self):
-        self.cliente = TestClient(main.app)
+        self.cliente = TestClient(main.app, client=("203.0.113.7", 50000))  # como si viniera de fuera
         parche = mock.patch.dict(os.environ, {"API_CONSULTA_TOKEN": self.TOKEN})
         parche.start()
         self.addCleanup(parche.stop)
