@@ -7,6 +7,8 @@ After=postgresql.service
 Type=oneshot
 User=radar
 Group=radar
+# Archivos nuevos: solo el usuario radar (y su grupo puede leer).
+UMask=0027
 Environment=RESPALDOS_DIR=/var/backups/proyec-radar
 ExecStart=/opt/proyec-radar/extractor/scripts/respaldar_bd.sh
 Nice=10

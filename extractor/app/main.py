@@ -33,10 +33,14 @@ app = FastAPI(
 
 
 # API pública de consulta (solo lectura, con token): app/api_consulta.py.
-# Las demás rutas de este archivo son internas: solo la web las llama
-# desde el mismo servidor (127.0.0.1) y Nginx no las publica.
+# Las demás rutas de este archivo controlan el motor: solo Laravel las
+# llama desde el mismo servidor. app/acceso_interno.py rechaza cualquier
+# petición de control que no venga directo de 127.0.0.1 (o que pase por
+# Nginx) y, si está configurado, exige EXTRACTOR_TOKEN_INTERNO.
+from app.acceso_interno import SoloControlLocal  # noqa: E402
 from app.api_consulta import router as router_consulta  # noqa: E402
 
+app.add_middleware(SoloControlLocal)
 app.include_router(router_consulta)
 
 

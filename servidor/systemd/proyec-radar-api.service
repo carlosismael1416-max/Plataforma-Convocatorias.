@@ -9,6 +9,8 @@ Wants=network-online.target
 Type=simple
 User=radar
 Group=radar
+# Archivos nuevos: solo el usuario radar (y su grupo puede leer).
+UMask=0027
 WorkingDirectory=/opt/proyec-radar/extractor
 ExecStart=/opt/proyec-radar/extractor/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Environment=PYTHONUNBUFFERED=1

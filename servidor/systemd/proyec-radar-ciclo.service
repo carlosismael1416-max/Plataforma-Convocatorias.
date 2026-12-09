@@ -8,6 +8,8 @@ Wants=network-online.target
 Type=oneshot
 User=radar
 Group=radar
+# Archivos nuevos: solo el usuario radar (y su grupo puede leer).
+UMask=0027
 WorkingDirectory=/opt/proyec-radar/extractor
 ExecStart=/opt/proyec-radar/extractor/.venv/bin/python -m app.ejecutar_ciclo_automatico --cantidad-google 6 --max-dominios 5 --max-publicaciones 5
 # Si falla, queda en la bitácora y el Dashboard del administrador lo muestra.

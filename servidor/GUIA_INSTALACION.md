@@ -17,8 +17,9 @@ cambia por el valor real.
           │                                     │  usuario de BD: radar_api (solo lectura)
           │ todo lo demás                       │
           ▼                                     │
-   Web Laravel (PHP-FPM)  ── HTTP interno ──►  extractor: rutas internas
-     usuario BD: radar_web                      (lanzar descargas, analizar PDF…)
+   Web Laravel (PHP-FPM)  ── HTTP interno ──►  extractor: control del motor
+     usuario BD: radar_web    + X-Token-Interno (lanzar descargas, analizar PDF…)
+                                                 solo desde 127.0.0.1, nunca vía Nginx
           │                                     │  usuario de BD: radar_motor
           ▼                                     ▼
       ┌───────────────── PostgreSQL 16 (127.0.0.1:5432) ─────────────────┐
@@ -58,10 +59,34 @@ sudo apt install -y git unzip curl nginx postgresql postgresql-contrib \
     tesseract-ocr tesseract-ocr-spa \
     certbot python3-certbot-nginx ufw
 
-# Composer (gestor de paquetes de PHP)
+# Composer (gestor de paquetes de PHP), instalador oficial
 curl -sS https://getcomposer.org/installer | php
 sudo mv composer.phar /usr/local/bin/composer
+composer --version
 ```
+
+> Si el servidor no puede salir a `getcomposer.org`, usa el paquete de Ubuntu: `sudo apt install -y composer` (versión 2.7, suficiente).
+
+**Salida a internet (HTTPS, puerto 443) que necesita el servidor.** Muchas redes institucionales la restringen; pide que se permita:
+
+| Destino | Cuándo | Para qué |
+|---|---|---|
+| `getcomposer.org` | Instalación | Instalador de Composer (o usar `apt`). |
+| `repo.packagist.org`, `github.com`, `codeload.github.com` | Instalación y actualizaciones | Paquetes de PHP (`composer install`) y el código del proyecto (`git clone`/`pull`). |
+| `pypi.org`, `files.pythonhosted.org` | Instalación y actualizaciones | Paquetes de Python (`pip install`). |
+| Mirrors de Ubuntu | Siempre | `apt` y actualizaciones de seguridad. |
+| Sitios oficiales de las fuentes (secihti.mx, tecnm.mx, ciencia.yucatan.gob.mx, comexus.org.mx, dgesui.ses.sep.gob.mx, dof.gob.mx…) y `news.google.com` | **Siempre** (cada 6 h) | El motor lee las convocatorias. Sin esta salida el ciclo corre pero no encuentra nada. |
+| Servidor SMTP institucional | Siempre | Correos de «olvidé mi contraseña». |
+| Let's Encrypt (`acme-v02.api.letsencrypt.org`) | Al crear y renovar el certificado | HTTPS (paso 9). |
+
+Comprobación rápida:
+
+```bash
+for h in getcomposer.org repo.packagist.org github.com pypi.org files.pythonhosted.org www.secihti.mx news.google.com; do
+  printf "%-26s " "$h"; curl -s -o /dev/null -m 10 -w "%{http_code}\n" "https://$h/" || echo "SIN SALIDA"; done
+```
+
+Cualquier código (200, 301, 403…) significa que hay salida; `000` o «SIN SALIDA» significa que está bloqueado.
 
 Si el servidor no tiene swap (`free -h` muestra `Swap: 0B`):
 
@@ -84,6 +109,8 @@ sudo chown -R radar:radar /opt/proyec-radar
 ls /opt/proyec-radar      # debe mostrar: extractor  servidor  web
 ```
 
+> El **punto doble** de la URL es correcto: el repositorio se llama `Plataforma-Convocatorias.` (termina en punto) y Git le agrega `.git`. La misma URL con un solo punto da *repository not found*. El repositorio es público; no pide usuario ni contraseña.
+
 > La web y el extractor deben quedar **uno junto al otro** (`/opt/proyec-radar/web` y `/opt/proyec-radar/extractor`): la web lee el reporte del ciclo en `../extractor/`.
 
 ---
@@ -92,19 +119,21 @@ ls /opt/proyec-radar      # debe mostrar: extractor  servidor  web
 
 ### 4.1 Contraseñas
 
-Genera tres contraseñas (una por usuario) y guárdalas en un lugar seguro:
+Genera tres contraseñas (una por usuario de la base) y dos tokens, y guárdalos en un lugar seguro:
 
 ```bash
-for u in web motor api; do echo "$u: $(openssl rand -base64 24 | tr -d '/+=')"; done
+for u in CLAVE_WEB CLAVE_MOTOR CLAVE_API TOKEN_CONSULTA TOKEN_INTERNO; do
+  echo "$u: $(openssl rand -base64 32 | tr -d '/+=')"; done
 ```
+
+- `TOKEN_CONSULTA`: lo usan los sistemas externos para la API pública `/api/v1`.
+- `TOKEN_INTERNO`: solo entre la web y el motor (lanzar descargas, analizar PDF…). **Debe ser distinto** del de consulta; si son iguales, el motor bloquea el control.
 
 ### 4.2 Crear usuarios y base (1.ª corrida del script)
 
 ```bash
-cd /opt/proyec-radar
-sudo -u postgres psql -v ON_ERROR_STOP=1 -v base=proyec_radar \
-     -v clave_web='<CLAVE_WEB>' -v clave_motor='<CLAVE_MOTOR>' -v clave_api='<CLAVE_API>' \
-     -f servidor/permisos_postgresql.sql
+sudo cat /opt/proyec-radar/servidor/permisos_postgresql.sql | sudo -u postgres psql -v ON_ERROR_STOP=1 \
+     -v base=proyec_radar -v clave_web='<CLAVE_WEB>' -v clave_motor='<CLAVE_MOTOR>' -v clave_api='<CLAVE_API>' -f -
 ```
 
 Debe terminar con: *«Usuarios y base listos. La base aún no tiene tablas…»*.
@@ -159,6 +188,7 @@ DB_USERNAME=radar_web
 DB_PASSWORD=<CLAVE_WEB>
 
 EXTRACTOR_API_URL=http://127.0.0.1:8001
+EXTRACTOR_TOKEN_INTERNO=<TOKEN_INTERNO>
 
 SESSION_SECURE_COOKIE=true
 
@@ -210,11 +240,13 @@ DB_DATABASE=proyec_radar
 DB_USERNAME=radar_motor
 DB_PASSWORD=<CLAVE_MOTOR>
 
-# API de consulta (/api/v1). Genera el token con:
-#   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-API_CONSULTA_TOKEN=<TOKEN>
+# API pública de consulta (/api/v1)
+API_CONSULTA_TOKEN=<TOKEN_CONSULTA>
 API_DB_USERNAME=radar_api
 API_DB_PASSWORD=<CLAVE_API>
+
+# Control del motor: el mismo valor que en web/.env (distinto del de consulta)
+EXTRACTOR_TOKEN_INTERNO=<TOKEN_INTERNO>
 
 # Respaldo diario: necesita leer todas las tablas
 RESPALDO_DB_USERNAME=radar_web
@@ -229,7 +261,45 @@ sudo mkdir -p /var/backups/proyec-radar && sudo chown radar:radar /var/backups/p
 
 ---
 
-## 7. Servicios y temporizadores
+## 7. Permisos de archivos y servicios
+
+### 7.1 Permisos de archivos (sin 777)
+
+**Qué archivos hay y quién los usa:**
+
+| Archivo | Lo escribe | Lo lee / sirve |
+|---|---|---|
+| PDF y anexos de las convocatorias | **Nadie los guarda en disco.** El motor solo guarda la dirección del documento oficial (`url_archivo`) y lee los PDF en memoria para analizarlos. | El usuario los abre desde el sitio oficial. |
+| Archivos que suben los usuarios (evidencias, láminas, PDF de propuestas) en `web/storage/app/private` | Laravel (PHP-FPM) | Laravel los entrega con permisos de la aplicación (no Nginx directo). |
+| Temporales de subida `web/storage/app/tmp` | Laravel | El mantenimiento del motor borra los de más de 24 h. |
+| Reporte del ciclo `extractor/ciclo_automatico_ultimo.json` | Motor | El Dashboard del administrador. |
+| `web/public` (CSS, JS, logos) | — | Nginx los sirve directo. |
+
+**Cómo se resuelve sin permisos abiertos:** PHP-FPM corre con un *pool* propio como el usuario `radar` (paso 5), **el mismo** que el motor. Así la web y el motor comparten los archivos de arriba sin abrir permisos a nadie más. Nginx (`www-data`) no ejecuta PHP: solo necesita leer `web/public` y conectarse al socket de PHP-FPM (que ya es de `www-data`, modo 660).
+
+```bash
+sudo usermod -aG radar www-data                        # Nginx entra al grupo radar…
+sudo chown -R radar:radar /opt/proyec-radar
+sudo chmod -R u+rwX,go-rwx /opt/proyec-radar           # todo: solo radar
+sudo chmod g+x /opt/proyec-radar /opt/proyec-radar/web # …puede atravesar hasta web/
+sudo chmod -R g+rX /opt/proyec-radar/web/public        # …y leer solo web/public
+sudo chmod 600 /opt/proyec-radar/web/.env /opt/proyec-radar/extractor/.env
+sudo systemctl restart nginx
+```
+
+Resultado: `.env`, `storage`, `bootstrap/cache` y todo el extractor quedan en `700/600` (solo `radar`); `web/public` en `750/640` (radar y Nginx); nadie más puede ni listar `/opt/proyec-radar` (`710`). Los servicios del motor usan `UMask=0027`, así que lo que creen después no queda visible para otros usuarios.
+
+Comprueba:
+
+```bash
+sudo -u www-data cat /opt/proyec-radar/web/public/images/proyec-radar-icono.png > /dev/null && echo "Nginx lee public: OK"
+sudo -u www-data cat /opt/proyec-radar/web/.env 2>/dev/null || echo "Nginx NO lee .env: OK"
+sudo -u www-data ls /opt/proyec-radar/web/storage 2>/dev/null || echo "Nginx NO entra a storage: OK"
+```
+
+> Si tu servidor **obliga** a que PHP-FPM corra como `www-data`: no uses 777. Crea un grupo común (`sudo groupadd radar-archivos`, agrega `radar` y `www-data`), asígnalo a `web/storage`, `web/bootstrap/cache` y al reporte del ciclo con `chgrp -R radar-archivos …`, ponles `chmod -R g+rwX` y `chmod g+s` en las carpetas (los archivos nuevos heredan el grupo), y usa `UMask=0007` en los servicios.
+
+### 7.2 Servicios y temporizadores
 
 ```bash
 sudo cp /opt/proyec-radar/servidor/systemd/* /etc/systemd/system/
@@ -242,7 +312,8 @@ Comprueba:
 
 ```bash
 systemctl status proyec-radar-api --no-pager          # active (running)
-curl -s http://127.0.0.1:8001/health                  # {"status":"ok",...}
+curl -s -H "X-Token-Interno: <TOKEN_INTERNO>" http://127.0.0.1:8001/health   # {"status":"ok",...}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8001/health            # 401: sin token interno no
 systemctl list-timers 'proyec-radar*'                 # ciclo y respaldo programados
 ```
 
@@ -258,7 +329,35 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Nginx publica la web y **solo** `/api/v1/` del extractor. Las rutas internas del extractor (lanzar descargas, analizar archivos) siguen únicamente en `127.0.0.1`.
+### Qué publica Nginx y qué no
+
+- **Publica** la web y, del extractor, **solo** `/api/v1/` (consulta de solo lectura, solo `GET`, con su token).
+- **No publica** el control del motor (descarga inicial, ejecutar una fuente, procesar un descubrimiento, analizar PDF/URL, `/health`, `/docs`). Ese control tiene **tres candados**:
+  1. Nginx no tiene ninguna `location` hacia esas rutas: van a Laravel.
+  2. El motor rechaza (403) cualquier petición de control que no venga directo de `127.0.0.1` o que traiga encabezados de proxy (`X-Forwarded-For`…), es decir, todo lo que pasa por Nginx.
+  3. El motor exige `X-Token-Interno` (`EXTRACTOR_TOKEN_INTERNO`), distinto del token de consulta. Nginx borra ese encabezado si un cliente lo manda.
+
+### Límite de peticiones a `/api/v1/`
+
+Solo la API se limita; la navegación de la web no:
+
+| Límite | Valor | Para qué |
+|---|---|---|
+| Por IP | 5 peticiones/s, ráfagas de hasta 10 | Un cliente no puede acaparar la base. |
+| Conexiones simultáneas por IP | 5 | Evita muchas consultas lentas a la vez. |
+| Total (todos los clientes) | 30 peticiones/s | Tope para PostgreSQL aunque sean muchas IP. |
+| Tiempo máximo por consulta | 15 s (`statement_timeout` de `radar_api`) | Una consulta pesada no se queda ocupando la base. |
+
+Al pasarse, la API responde **429**. Para ajustarlos, cambia `rate`, `burst` y `limit_conn` en `/etc/nginx/sites-available/proyec-radar` y luego `sudo nginx -t && sudo systemctl reload nginx`.
+
+Comprueba desde **otra computadora**:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<tu-dominio>/carga-inicial          # nunca llega al motor
+curl -s -o /dev/null -w '%{http_code}\n' https://<tu-dominio>/docs                           # nunca llega al motor
+for i in $(seq 30); do curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <TOKEN_CONSULTA>" \
+  https://<tu-dominio>/api/v1/categorias; done | sort | uniq -c                               # algunos 200 y el resto 429
+```
 
 ---
 
@@ -291,7 +390,7 @@ sudo ufw status                               # solo 22, 80 y 443
 Todas las peticiones llevan el token:
 
 ```bash
-TOKEN='<TOKEN>'
+TOKEN='<TOKEN_CONSULTA>'
 curl -s -H "Authorization: Bearer $TOKEN" "https://<tu-dominio>/api/v1/convocatorias?q=innovacion&por_pagina=5"
 ```
 
@@ -303,7 +402,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "https://<tu-dominio>/api/v1/convocato
 | `GET /api/v1/organismos` | Organismos activos. |
 | `GET /api/v1/fuentes` | Fuentes oficiales activas. |
 
-Respuestas: `401` sin token o con token incorrecto; `503` si `API_CONSULTA_TOKEN` está vacío (API apagada); máximo 10 peticiones por segundo por IP.
+Respuestas: `401` sin token o con token incorrecto; `503` si `API_CONSULTA_TOKEN` está vacío (API apagada); `429` al pasar el límite (5 por segundo por IP, ver paso 8); `403` con cualquier método que no sea `GET`.
 
 Para cambiar el token: edita `extractor/.env` y `sudo systemctl restart proyec-radar-api`.
 
@@ -312,14 +411,12 @@ Para cambiar el token: edita `extractor/.env` y `sudo systemctl restart proyec-r
 ## 12. Actualizar a una versión nueva
 
 ```bash
-cd /opt/proyec-radar
-sudo -u radar git pull
-cd web && sudo -u radar composer install --no-dev --optimize-autoloader \
-  && sudo -u radar php artisan migrate --force && sudo -u radar php artisan optimize
-cd ../extractor && sudo -u radar .venv/bin/pip install -r requirements.txt
-cd .. && sudo -u postgres psql -v ON_ERROR_STOP=1 -v base=proyec_radar \
-     -v clave_web='<CLAVE_WEB>' -v clave_motor='<CLAVE_MOTOR>' -v clave_api='<CLAVE_API>' \
-     -f servidor/permisos_postgresql.sql
+sudo -u radar bash -c 'cd /opt/proyec-radar && git pull \
+  && cd web && composer install --no-dev --optimize-autoloader && php artisan migrate --force && php artisan optimize \
+  && cd ../extractor && .venv/bin/pip install -r requirements.txt'
+# Vuelve a aplicar los permisos de archivos (bloque del paso 7.1).
+sudo cat /opt/proyec-radar/servidor/permisos_postgresql.sql | sudo -u postgres psql -v ON_ERROR_STOP=1 \
+     -v base=proyec_radar -v clave_web='<CLAVE_WEB>' -v clave_motor='<CLAVE_MOTOR>' -v clave_api='<CLAVE_API>' -f -
 sudo systemctl restart php8.3-fpm proyec-radar-api
 ```
 
@@ -364,4 +461,8 @@ Con 2 GB de RAM + swap alcanza. El motor corre con prioridad baja (`nice`) para 
 | El Dashboard dice que el ciclo no corre | `systemctl list-timers 'proyec-radar*'` y `journalctl -u proyec-radar-ciclo -n 100`. |
 | `permission denied for table …` en la bitácora | Se agregó una tabla en una migración nueva: vuelve a correr el script de permisos (y, si el motor la necesita, agrégala al script). |
 | No llegan los correos de «olvidé mi contraseña» | Los datos `MAIL_*` de `web/.env`; luego `php artisan optimize`. |
-| La API responde 401 | El encabezado debe ser exactamente `Authorization: Bearer <token>`. |
+| La API responde 401 | El encabezado debe ser exactamente `Authorization: Bearer <TOKEN_CONSULTA>`. |
+| La API responde 429 | Se pasó el límite de peticiones (paso 8). Espera un segundo o ajusta los límites. |
+| Botones del motor dicen «no disponible» y el log del motor muestra 401 | `EXTRACTOR_TOKEN_INTERNO` debe ser idéntico en `web/.env` y `extractor/.env` (luego `php artisan optimize` y reiniciar `proyec-radar-api`). |
+| El motor responde 503 «debe ser distinto» | `EXTRACTOR_TOKEN_INTERNO` y `API_CONSULTA_TOKEN` son iguales: genera uno nuevo. |
+| Error 500 «Permission denied» en `storage` | Vuelve a correr el bloque de permisos del paso 7.1 (algo se creó con otro usuario, p. ej. con `sudo php artisan`). Usa siempre `sudo -u radar`. |

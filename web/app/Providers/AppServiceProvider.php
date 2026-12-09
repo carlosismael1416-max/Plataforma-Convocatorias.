@@ -6,7 +6,9 @@ use App\Http\Responses\SalidaUnificada;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\ServiceProvider;
+use Psr\Http\Message\RequestInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,6 +28,18 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Toda llamada de Laravel al control del motor (FastAPI en
+        // 127.0.0.1:8001) lleva el token interno, sin tocar cada llamada.
+        Http::globalRequestMiddleware(function (RequestInterface $peticion): RequestInterface {
+            $token = (string) config('services.extractor.token');
+
+            if ($token === '' || ! self::vaAlExtractor((string) $peticion->getUri())) {
+                return $peticion;
+            }
+
+            return $peticion->withHeader('X-Token-Interno', $token);
+        });
+
         ResetPassword::toMailUsing(
             function (object $usuario, string $token): MailMessage {
                 $minutos = config('auth.passwords.users.expire', 60);
@@ -46,5 +60,22 @@ class AppServiceProvider extends ServiceProvider
                     ->salutation('Instituto Tecnológico Superior de Valladolid');
             }
         );
+    }
+
+    /** ¿La URL apunta a la API del extractor (mismo esquema, host y puerto)? */
+    public static function vaAlExtractor(string $url): bool
+    {
+        $base = parse_url((string) config('services.extractor.url', 'http://127.0.0.1:8001'));
+        $destino = parse_url($url);
+
+        if (! $base || ! $destino) {
+            return false;
+        }
+
+        $puerto = fn (array $u) => $u['port'] ?? (($u['scheme'] ?? 'http') === 'https' ? 443 : 80);
+
+        return ($base['scheme'] ?? 'http') === ($destino['scheme'] ?? null)
+            && ($base['host'] ?? null) === ($destino['host'] ?? null)
+            && $puerto($base) === $puerto($destino);
     }
 }
