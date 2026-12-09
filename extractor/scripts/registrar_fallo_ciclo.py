@@ -23,7 +23,10 @@ REPORTE = BASE_DIR / "ciclo_automatico_ultimo.json"
 def ultimas_lineas() -> str:
     try:
         salida = subprocess.run(
-            ["journalctl", "-u", "convocatorias-itsva.service", "-n", "25", "--no-pager", "-o", "cat"],
+            # En el servidor la unidad se llama proyec-radar-ciclo.service
+            # (servidor/systemd); en desarrollo, convocatorias-itsva.service.
+            ["journalctl", "-u", os.environ.get("UNIDAD_CICLO", "convocatorias-itsva.service"),
+             "-n", "25", "--no-pager", "-o", "cat"],
             capture_output=True, text=True, timeout=10,
         ).stdout
     except Exception:  # noqa: BLE001

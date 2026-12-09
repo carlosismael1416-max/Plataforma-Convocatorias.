@@ -220,7 +220,15 @@ def ejecutar(forzar: bool = False, fuentes: list[int] | None = None, noticias: b
     fuentes: ids de fuentes oficiales a leer (None = todas las activas).
     noticias: incluir la búsqueda en Google News y los dominios nuevos.
     """
+    from app.esquema import BaseDesactualizada, verificar_esquema
     from app.interruptor_motor import motor_activo
+
+    with conectar() as conexion:
+        try:
+            verificar_esquema(conexion)
+        except BaseDesactualizada as error:
+            print("ERROR:", error, file=sys.stderr)
+            return {"estado": "BASE_DESACTUALIZADA", "mensaje": str(error)}
 
     with conectar() as conexion, conexion.cursor() as cursor:
         completada = leer_ajuste(cursor, CLAVE_COMPLETADA)

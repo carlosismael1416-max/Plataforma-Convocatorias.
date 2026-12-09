@@ -16,6 +16,7 @@ ExecStart=/opt/proyec-radar/extractor/.venv/bin/python -m app.ejecutar_ciclo_aut
 ExecStopPost=/opt/proyec-radar/extractor/.venv/bin/python /opt/proyec-radar/extractor/scripts/registrar_fallo_ciclo.py
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONPATH=/opt/proyec-radar/extractor
+Environment=UNIDAD_CICLO=proyec-radar-ciclo.service
 TimeoutStartSec=3600
 Nice=10
 IOSchedulingClass=idle

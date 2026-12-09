@@ -43,7 +43,7 @@ Los permisos exactos están en [`permisos_postgresql.sql`](permisos_postgresql.s
 - Ubuntu Server 24.04 LTS con acceso `sudo`.
 - **Mínimo:** 2 vCPU, **2 GB de RAM + 2 GB de swap**, 20 GB de disco.
 - Un dominio o subdominio que apunte a la IP del servidor (p. ej. `radar.itsva.edu.mx`) para el certificado HTTPS.
-- El archivo de la base limpia: `convocatorias_itsva_instalacion_limpia_2026-12-04.sql` (carpeta **Base de Datos** del Drive del proyecto).
+- El archivo de la base limpia: `convocatorias_itsva_instalacion_limpia_2026-12-09.sql` (carpeta **Base de Datos** del Drive del proyecto).
 - La contraseña del administrador inicial (`admin@itsva.local`). Se entrega aparte; **no** está en el repositorio.
 
 ---
@@ -144,8 +144,8 @@ Sube el archivo `.sql` del Drive al servidor (por ejemplo a `/tmp/`) y:
 
 ```bash
 PGPASSWORD='<CLAVE_WEB>' psql -h 127.0.0.1 -U radar_web -d proyec_radar -v ON_ERROR_STOP=1 \
-     -f /tmp/convocatorias_itsva_instalacion_limpia_2026-12-04.sql
-rm /tmp/convocatorias_itsva_instalacion_limpia_2026-12-04.sql
+     -f /tmp/convocatorias_itsva_instalacion_limpia_2026-12-09.sql
+rm /tmp/convocatorias_itsva_instalacion_limpia_2026-12-09.sql
 ```
 
 ### 4.4 Dar los permisos (2.ª corrida del script)
