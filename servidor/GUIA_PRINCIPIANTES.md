@@ -29,7 +29,7 @@ anótalos:
 | **Dirección IP del servidor** | `148.208.10.25` | Para conectarte a él. |
 | **Usuario y contraseña del servidor** | `itsva` / `********` | Para entrar. El usuario debe poder usar `sudo` (permisos de administrador). |
 | **Dominio** ya apuntando a esa IP | `radar.itsva.edu.mx` | La dirección web del sistema. Sistemas debe crear un registro **DNS tipo A** del dominio hacia la IP del servidor. |
-| **Archivo de la base limpia** | `convocatorias_itsva_instalacion_limpia_2026-12-09.sql` | Descárgalo del Drive del proyecto (carpeta *Base de Datos*) a tu computadora, en *Descargas*. |
+| **Archivo de la base limpia** | `convocatorias_itsva_instalacion_limpia_2026-12-14.sql` | Descárgalo del Drive del proyecto (carpeta *Base de Datos*) a tu computadora, en *Descargas*. |
 | **Contraseña inicial del administrador** (`admin@itsva.local`) | — | Se entrega aparte. No está en esta guía ni en el repositorio. |
 | *(Opcional)* Datos del correo institucional (SMTP) | servidor, puerto, usuario, contraseña | Para que funcione «olvidé mi contraseña». Se puede configurar después. |
 
@@ -142,7 +142,7 @@ Tarda entre 3 y 10 minutos.
 apt update && apt upgrade -y
 apt install -y git unzip curl openssl nginx postgresql postgresql-contrib \
     php8.3-fpm php8.3-cli php8.3-pgsql php8.3-mbstring php8.3-xml php8.3-curl \
-    php8.3-zip php8.3-intl php8.3-bcmath \
+    php8.3-zip php8.3-intl php8.3-bcmath php8.3-gd \
     python3 python3-venv python3-dev build-essential \
     tesseract-ocr tesseract-ocr-spa \
     certbot python3-certbot-nginx ufw composer
@@ -154,11 +154,11 @@ apt install -y git unzip curl openssl nginx postgresql postgresql-contrib \
 Revisa que todo quedó instalado:
 
 ```bash
-php -v | head -1; psql --version; python3 --version; nginx -v; composer --version 2>/dev/null | head -1; tesseract --list-langs 2>/dev/null | grep spa
+php -v | head -1; psql --version; python3 --version; nginx -v; composer --version 2>/dev/null | head -1; tesseract --list-langs 2>/dev/null | grep spa; php -m | grep -x gd
 ```
 
 ✅ **Salió bien si** ves, en este orden: `PHP 8.3…`, `psql (PostgreSQL) 16…`,
-`Python 3.12…`, `nginx version…`, `Composer version 2…` y `spa`.
+`Python 3.12…`, `nginx version…`, `Composer version 2…`, `spa` y `gd`.
 
 ---
 
@@ -293,13 +293,13 @@ archivo no está en *Descargas*, cambia también la ruta:
 Windows (PowerShell):
 
 ```powershell
-scp "$HOME\Downloads\convocatorias_itsva_instalacion_limpia_2026-12-09.sql" usuario@148.208.10.25:/tmp/
+scp "$HOME\Downloads\convocatorias_itsva_instalacion_limpia_2026-12-14.sql" usuario@148.208.10.25:/tmp/
 ```
 
 Mac:
 
 ```bash
-scp ~/Downloads/convocatorias_itsva_instalacion_limpia_2026-12-09.sql usuario@148.208.10.25:/tmp/
+scp ~/Downloads/convocatorias_itsva_instalacion_limpia_2026-12-14.sql usuario@148.208.10.25:/tmp/
 ```
 
 Te pide la contraseña del servidor. ✅ Salió bien si muestra
@@ -309,20 +309,20 @@ Te pide la contraseña del servidor. ✅ Salió bien si muestra
 
 ```bash
 source /root/proyec-radar-datos.env
-ls -lh /tmp/convocatorias_itsva_instalacion_limpia_2026-12-09.sql && \
+ls -lh /tmp/convocatorias_itsva_instalacion_limpia_2026-12-14.sql && \
 PGPASSWORD="$CLAVE_WEB" psql -h 127.0.0.1 -U radar_web -d proyec_radar -q -v ON_ERROR_STOP=1 \
-  -f /tmp/convocatorias_itsva_instalacion_limpia_2026-12-09.sql > /dev/null && \
+  -f /tmp/convocatorias_itsva_instalacion_limpia_2026-12-14.sql > /dev/null && \
 PGPASSWORD="$CLAVE_WEB" psql -h 127.0.0.1 -U radar_web -d proyec_radar -Atc \
   "select 'migraciones: '||count(*) from migrations union all select 'usuarios: '||count(*) from users"
 ```
 
-✅ **Salió bien si** las dos últimas líneas dicen `migraciones: 59` y
+✅ **Salió bien si** las dos últimas líneas dicen `migraciones: 60` y
 `usuarios: 1`.
 
 Borra la copia del archivo:
 
 ```bash
-rm /tmp/convocatorias_itsva_instalacion_limpia_2026-12-09.sql
+rm /tmp/convocatorias_itsva_instalacion_limpia_2026-12-14.sql
 ```
 
 ---
@@ -642,7 +642,7 @@ sistema a una versión nueva, sigue la sección 12 de
 | `repository not found` en el paso 8 | La dirección del repositorio se copió mal. Debe terminar en `Plataforma-Convocatorias.` (con el punto final). |
 | `fatal: destination path '/opt/proyec-radar' already exists` | El programa ya se había descargado. Sigue con el paso 9. |
 | En el paso 9 u 11: `password authentication failed` | Las contraseñas no coinciden con el archivo del paso 7. **No** vuelvas a hacer el paso 7.2. Vuelve a correr el **paso 9** (actualiza las contraseñas) y luego el paso donde estabas. |
-| En el paso 10: `already exists` | La base ya se había cargado antes. Si el comando de revisión dice `migraciones: 59`, sigue al paso 11. |
+| En el paso 10: `already exists` | La base ya se había cargado antes. Si el comando de revisión dice `migraciones: 60`, sigue al paso 11. |
 | `column ... does not exist` o «Corre `php artisan migrate`» | La base no está al día. Ejecuta: `cd /opt/proyec-radar/web && sudo -u radar php artisan migrate --force` y luego el paso 11. |
 | La página muestra **502 Bad Gateway** | PHP no está encendido. Ejecuta: `systemctl restart php8.3-fpm` y revisa con `systemctl status php8.3-fpm --no-pager`. |
 | La página muestra **500** | Ejecuta `tail -n 30 /opt/proyec-radar/web/storage/logs/laravel-*.log` y manda ese texto a sistemas o al equipo de desarrollo. Si dice `Permission denied`, repite el **paso 14**. |

@@ -91,6 +91,11 @@ class ConvocatoriasSpider(scrapy.Spider):
         # Evita procesar dos veces la misma convocatoria.
         self.enlaces_encontrados = set()
 
+        # URL del documento principal -> estatus del listado («Abierta»,
+        # «Concluida»…), de todas las convocatorias del listado, también
+        # las ya registradas. Lo guarda app/estatus_fuente.py.
+        self.estatus_listado = {}
+
         # Límite de convocatorias para las pruebas.
         # Utilizar 0 significa procesarlas todas.
         self.limite = int(limite)
@@ -506,11 +511,12 @@ class ConvocatoriasSpider(scrapy.Spider):
                 self.de_otra_fuente(url) or self.ya_registrada(url)
 
         for bloque in response.css("div.row.justify-content-center.mb-3"):
-            if (
+            # Con el límite lleno se sigue leyendo el estatus de los demás
+            # bloques (sin descargar nada más).
+            lleno = (
                 self.limite > 0
                 and len(self.enlaces_encontrados) >= self.limite
-            ):
-                return
+            )
 
             titulo = " ".join(" ".join(bloque.css("div.bg-tecnm")[:1].xpath("normalize-space(.)").getall()).split())
             estatus = " ".join(" ".join(bloque.css("span.text-success::text, span.text-danger::text, span.text-warning::text, span.text-primary::text").getall()).split()).lower()
@@ -518,7 +524,7 @@ class ConvocatoriasSpider(scrapy.Spider):
                 # «Académicas»: el estatus va en la columna derecha, sin color.
                 estatus = " ".join(" ".join(bloque.css("div.col-lg-2 ::text").getall()).split()).lower()
 
-            if not titulo or not any(e in estatus for e in ("abierta", "permanente", "vigente")):
+            if not titulo:
                 continue
 
             documentos = []
@@ -536,6 +542,13 @@ class ConvocatoriasSpider(scrapy.Spider):
                 continue
 
             principal = next((d for d in documentos if "convocatoria" in d["nombre"].lower()), documentos[0])
+
+            if estatus:
+                self.estatus_listado[principal["url"]] = estatus
+
+            if lleno or not any(e in estatus for e in ("abierta", "permanente", "vigente")):
+                continue
+
             parsed = urlparse(principal["url"])
             clave = (self.dominio, parsed.path.rstrip("/"))
 

@@ -47,7 +47,7 @@ Los permisos exactos están en [`permisos_postgresql.sql`](permisos_postgresql.s
 - Ubuntu Server 24.04 LTS con acceso `sudo`.
 - **Mínimo:** 2 vCPU, **2 GB de RAM + 2 GB de swap**, 20 GB de disco.
 - Un dominio o subdominio que apunte a la IP del servidor (p. ej. `radar.itsva.edu.mx`) para el certificado HTTPS.
-- El archivo de la base limpia: `convocatorias_itsva_instalacion_limpia_2026-12-09.sql` (carpeta **Base de Datos** del Drive del proyecto).
+- El archivo de la base limpia: `convocatorias_itsva_instalacion_limpia_2026-12-14.sql` (carpeta **Base de Datos** del Drive del proyecto).
 - La contraseña del administrador inicial (`admin@itsva.local`). Se entrega aparte; **no** está en el repositorio.
 
 ---
@@ -58,7 +58,7 @@ Los permisos exactos están en [`permisos_postgresql.sql`](permisos_postgresql.s
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y git unzip curl nginx postgresql postgresql-contrib \
     php8.3-fpm php8.3-cli php8.3-pgsql php8.3-mbstring php8.3-xml php8.3-curl \
-    php8.3-zip php8.3-intl php8.3-bcmath \
+    php8.3-zip php8.3-intl php8.3-bcmath php8.3-gd \
     python3 python3-venv python3-dev build-essential \
     tesseract-ocr tesseract-ocr-spa \
     certbot python3-certbot-nginx ufw
@@ -148,8 +148,8 @@ Sube el archivo `.sql` del Drive al servidor (por ejemplo a `/tmp/`) y:
 
 ```bash
 PGPASSWORD='<CLAVE_WEB>' psql -h 127.0.0.1 -U radar_web -d proyec_radar -v ON_ERROR_STOP=1 \
-     -f /tmp/convocatorias_itsva_instalacion_limpia_2026-12-09.sql
-rm /tmp/convocatorias_itsva_instalacion_limpia_2026-12-09.sql
+     -f /tmp/convocatorias_itsva_instalacion_limpia_2026-12-14.sql
+rm /tmp/convocatorias_itsva_instalacion_limpia_2026-12-14.sql
 ```
 
 ### 4.4 Dar los permisos (2.ª corrida del script)
@@ -425,6 +425,8 @@ sudo systemctl restart php8.3-fpm proyec-radar-api
 ```
 
 > Volver a correr el script de permisos después de cada migración garantiza que el motor y la API sigan teniendo acceso a lo que necesitan (y a nada más).
+
+> **Servidores instalados antes del 14-dic-2026:** instala una vez la extensión GD de PHP (la usan los PDF con imágenes, como los logos de las propuestas): `sudo apt install -y php8.3-gd && sudo systemctl restart php8.3-fpm`.
 
 ---
 

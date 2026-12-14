@@ -143,7 +143,13 @@ def cerrar_publicadas_vencidas(
             updated_at = NOW()
         WHERE padre.estado = 'PUBLICADA'
           AND (
-                padre.fecha_cierre < CURRENT_DATE
+                (
+                    padre.fecha_cierre < CURRENT_DATE
+                    -- La fuente oficial la sigue marcando abierta: la
+                    -- fecha está mal leída (app/estatus_fuente.py).
+                    AND COALESCE(padre.estatus_fuente, '')
+                        NOT IN ('ABIERTA', 'PERMANENTE')
+                )
                 OR (
                     EXISTS (
                         SELECT 1
@@ -2070,6 +2076,7 @@ def cerrar_pendientes_vencidas(
         WHERE estado = 'PENDIENTE_REVISION'
           AND origen = 'SCRAPING'
           AND fecha_cierre < CURRENT_DATE
+          AND COALESCE(estatus_fuente, '') NOT IN ('ABIERTA', 'PERMANENTE')
           -- Recién guardada y nunca revisada: primero se enriquece (para
           -- que llegue completa al historial) y se cierra en el siguiente
           -- ciclo.

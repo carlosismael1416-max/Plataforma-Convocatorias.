@@ -188,6 +188,32 @@ def datos_y_validacion(extraido: dict, titulo: str | None, url: str | None, fuen
     }
 
 
+def motivo_bloqueo(error: Exception) -> str | None:
+    """
+    Mensaje claro cuando el sitio no deja leer la página a programas
+    (403/401/429 o el reto anti-robots de Cloudflare, encabezado
+    «cf-mitigated: challenge»). No se intenta saltar esa protección: el
+    sitio decidió no permitir lecturas automáticas.
+    """
+    respuesta = getattr(error, "response", None)
+    if respuesta is None:
+        return None
+
+    codigo = respuesta.status_code
+    encabezados = {k.lower(): str(v).lower() for k, v in (respuesta.headers or {}).items()}
+    cloudflare = "cf-mitigated" in encabezados or "cloudflare" in encabezados.get("server", "")
+
+    if codigo not in (401, 403, 429) and not cloudflare:
+        return None
+
+    detalle = "protección anti-robots de Cloudflare" if cloudflare else f"HTTP {codigo}"
+    return (
+        f"El sitio no permite que el motor lea la página ({detalle}). "
+        "Ábrela en tu navegador, revisa la convocatoria y corrige los datos a mano "
+        "(o descártala si no aplica)."
+    )
+
+
 def analizar_url(url: str) -> dict:
     url = (url or "").strip()
 
@@ -210,7 +236,7 @@ def analizar_url(url: str) -> dict:
     try:
         url_final, contenido, tipo_contenido = descargar_mismo_dominio(url, url_base, max_bytes=MAX_BYTES_ARCHIVO)
     except Exception as error:
-        raise EnlaceInvalido(f"No se pudo leer la página: {error}") from error
+        raise EnlaceInvalido(motivo_bloqueo(error) or f"No se pudo leer la página: {error}") from error
 
     # Un enlace directo al PDF de la convocatoria (p. ej. las bases de una
     # edición): se lee como documento, no como página.

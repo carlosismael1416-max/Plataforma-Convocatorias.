@@ -138,6 +138,8 @@ PALABRAS_FINANCIAMIENTO = (
 PALABRAS_BECA = (
     "beca",
     "becas",
+    # Becas al Extranjero de SECIHTI (p. ej. «Convocatoria BEXT ET JICA 2026»).
+    "bext",
     "becario",
     "becaria",
 )
