@@ -48,6 +48,7 @@ COLUMNAS_REQUERIDAS: dict[str, tuple[str, ...]] = {
     "convocatorias": (
         "tipo", "dirigido_a", "convocatoria_padre_id",   # 2026-10
         "clasificacion_motivo", "busqueda",              # 2026_12_04_100000
+        "estatus_fuente", "estatus_fuente_visto_en",     # 2026_12_14_100000
     ),
     "fuentes": ("huella_listado", "huella_lectura_completa_en"),  # 2026_12_04_100000
     "ajustes_sistema": ("clave", "valor"),

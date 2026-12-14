@@ -36,6 +36,28 @@ def urls_registradas() -> set[str]:
         conexion.close()
 
 
+def registrar_estatus_listado(fuente_id: int, estatus: dict[str, str]) -> None:
+    from app.descubrimiento.guardar_descubrimientos import conectar
+    from app.estatus_fuente import registrar
+
+    try:
+        conexion = conectar()
+        try:
+            resumen = registrar(conexion, fuente_id, estatus)
+        finally:
+            conexion.close()
+    except Exception as error:  # no detiene la lectura de la fuente
+        print(f"Aviso: no se guardó el estatus del listado: {type(error).__name__}: {error}")
+        return
+
+    print(f"Estatus del listado: {len(estatus)} leídos, {resumen['actualizadas']} actualizados.")
+    if resumen["reabiertas"]:
+        print(
+            "Reabiertas porque la fuente las marca abiertas "
+            f"(se vuelve a leer su fecha): {resumen['reabiertas']}"
+        )
+
+
 def config_de_fuente(fuente_id: int) -> dict:
     """
     Ajustes de la fuente para el spider (sin conexión, ninguno):
@@ -174,8 +196,10 @@ def ejecutar(
         settings=configuracion
     )
 
+    crawler = proceso.create_crawler(ConvocatoriasSpider)
+
     proceso.crawl(
-        ConvocatoriasSpider,
+        crawler,
         url=url_inicial,
         limite=limite,
         # Al guardar, el límite se aplica a las convocatorias nuevas.
@@ -188,6 +212,12 @@ def ejecutar(
     )
 
     proceso.start()
+
+    # Estatus del listado oficial («Abierta», «Concluida»…): protege del
+    # cierre por fecha y reabre las que se cerraron con una fecha mal leída.
+    estatus = getattr(crawler.spider, "estatus_listado", None) if crawler.spider else None
+    if guardar and estatus:
+        registrar_estatus_listado(fuente_id, estatus)
 
     if not archivo_salida.exists():
         raise RuntimeError(

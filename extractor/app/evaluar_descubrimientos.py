@@ -16,10 +16,29 @@ CATEGORIAS_AUTO = {
     "FINANCIAMIENTO_INVESTIGACION",
 }
 
+# Becas: el clasificador las deja en REVISION porque muchas son de sitios
+# de noticias o para un público que no es el del ITSVA. Si la URL es de un
+# sitio oficial (gobierno, universidad, SECIHTI) y está vigente, se tratan
+# como aceptadas: la plataforma ya publica becas para docentes y estudiantes
+# desde las fuentes oficiales. La publicación sigue revisando fechas,
+# vínculo seguro y duplicados (app/publicar_descubrimientos.py).
+CATEGORIAS_BECA = {
+    "BECA",
+    "BECA_INVESTIGACION",
+}
+
 TEMPORALES_AUTO = {
     "ACTUAL",
     "FUTURA",
 }
+
+# Sin fecha en el título o la nota: antes se quedaba en REVISION y nadie la
+# buscaba. Si es de un sitio oficial y su tema es aceptado, se manda a la
+# publicación, que abre el documento oficial y busca la fecha de cierre.
+# Nunca se publica sin fecha: validar_convocatoria bloquea «No existe una
+# fecha de cierre verificable» y la que ya cerró; en ese caso queda en
+# REVISION_FINAL con la información ya extraída.
+TEMPORAL_POR_VERIFICAR = "SIN_FECHA"
 
 TIPOS_NO_PUBLICABLES = {
     "PAGINA_INDICE",
@@ -49,12 +68,11 @@ def dominio_institucional(
     ):
         return True
 
-    # Instituciones educativas
-    if (
-        dominio.endswith(".edu.mx")
-        or dominio.endswith(".edu.ar")
-        or dominio.endswith(".edu.co")
-    ):
+    # Instituciones educativas mexicanas. Las de otros países (.edu.ar,
+    # .edu.co…) no se publican solas: suelen ser boletines o convocatorias
+    # sin apertura a México, y algunas bloquean al motor (noticias.unsam.edu.ar
+    # tiene el reto anti-robots de Cloudflare). Quedan en revisión.
+    if dominio.endswith(".edu.mx"):
         return True
 
     # Organismos conocidos de ciencia
@@ -141,17 +159,57 @@ def evaluar_fila(
             + elegibilidad["motivo"]
         )
 
+    institucional = (
+        dominio_institucional(
+            dominio
+        )
+    )
+
+    beca_oficial = (
+        categoria in CATEGORIAS_BECA
+        and institucional
+        and decision == "REVISION"
+    )
+
+    acepta = (
+        decision == "ACEPTAR"
+        or beca_oficial
+    )
+
+    categoria_compatible = (
+        categoria in CATEGORIAS_AUTO
+        or beca_oficial
+    )
+
+    fecha_por_verificar = (
+        temporal == TEMPORAL_POR_VERIFICAR
+        and institucional
+        and acepta
+        and categoria_compatible
+    )
+
     # =========================================================
     # PUNTAJE
     # =========================================================
 
-    if decision == "ACEPTAR":
+    if fecha_por_verificar:
+        score += 10
+        razones.append(
+            "+10 sin fecha en la nota: la publicación la buscará en el documento oficial"
+        )
+
+    if beca_oficial:
+        razones.append(
+            "beca de un sitio oficial: se evalúa como aceptada"
+        )
+
+    if acepta:
         score += 35
         razones.append(
             "+35 decisión objetivo ACEPTAR"
         )
 
-    if categoria in CATEGORIAS_AUTO:
+    if categoria_compatible:
         score += 25
         razones.append(
             "+25 categoría compatible con ITSVA"
@@ -174,12 +232,6 @@ def evaluar_fila(
         razones.append(
             "+10 relevancia temática alta"
         )
-
-    institucional = (
-        dominio_institucional(
-            dominio
-        )
-    )
 
     if institucional:
         score += 10
@@ -230,7 +282,7 @@ def evaluar_fila(
             "-30 índice/portal, no convocatoria individual"
         )
 
-    if categoria in {
+    if not beca_oficial and categoria in {
         "EVENTO",
         "BECA",
         "BECA_INVESTIGACION",
@@ -259,15 +311,14 @@ def evaluar_fila(
 
     condiciones = {
         "decision_aceptar":
-            decision == "ACEPTAR",
+            acepta,
 
         "categoria_valida":
-            categoria
-            in CATEGORIAS_AUTO,
+            categoria_compatible,
 
         "vigente":
-            temporal
-            in TEMPORALES_AUTO,
+            temporal in TEMPORALES_AUTO
+            or fecha_por_verificar,
 
         "institucional":
             institucional,

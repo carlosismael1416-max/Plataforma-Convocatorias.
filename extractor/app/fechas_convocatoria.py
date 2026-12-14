@@ -38,6 +38,18 @@ _NUMERICA = re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b")
 # «del 10 al 21 de mayo de 2026»: el día suelto toma el mes y año siguientes
 _DIA_SUELTO_RANGO = re.compile(r"\b(?:del|de)\s+(\d{1,2})\s+al\s+(\d{1,2})\s+de\s+" + _MES + r"(?:\s+(?:de|del)\s+(20\d{2}))?\b")
 
+# Rango abierto al final del renglón: «Recepción … Del 7 de diciembre de 2026»
+# cuyo final quedó en el renglón siguiente («al 31 de enero de 2027.»), como
+# sale el OCR de las tablas de calendario del TecNM.
+_RANGO_ABIERTO = re.compile(
+    r"\b(?:del|desde)\s+(?:el\s+)?\d{1,2}\s+de\s+" + _MES + r"(?:\s+(?:de|del)\s+(?:20\d{2}))?[.,;]?$"
+)
+_FIN_DE_RANGO = re.compile(r"(?:^|\|\s*|\s)(?:al|hasta(?:\s+el)?)\s+\d{1,2}\s+de\s+" + _MES)
+
+# Renglones vecinos (sin contar vacíos) donde puede estar la fecha de una
+# actividad de la tabla: el OCR separa las celdas en varios renglones.
+VECINOS_TABLA = 2
+
 # Prioridad de cada clase de línea (más alto, más confiable).
 _CLAVES_CIERRE = (
     (3, re.compile(r"\b(cierre|cierra|fecha limite|limite para|a mas tardar|vence|vencimiento)\b")),
@@ -124,6 +136,41 @@ def fechas_en_texto(linea: str, anio_referencia: int | None = None) -> list[date
     return resultado
 
 
+def _vecinos(lineas: list[str], indice: int, cantidad: int) -> list[str]:
+    """Renglones no vacíos cercanos, alternando abajo/arriba: +1, -1, +2, -2…"""
+    abajo = [l for l in lineas[indice + 1:] if l.strip()][:cantidad]
+    arriba = [l for l in reversed(lineas[:indice]) if l.strip()][:cantidad]
+    resultado = []
+    for posicion in range(cantidad):
+        for grupo in (abajo, arriba):
+            if posicion < len(grupo):
+                resultado.append(grupo[posicion])
+    return resultado
+
+
+def _fin_de_rango(lineas: list[str], indice: int, anio_referencia: int | None) -> tuple[list[date], str | None]:
+    """Fechas del «al …» que cierra un rango abierto en el renglón `indice`."""
+    for siguiente in [l for l in lineas[indice + 1:] if l.strip()][:VECINOS_TABLA]:
+        texto = normalizar(siguiente)
+        coincidencia = _FIN_DE_RANGO.search(texto)
+        if coincidencia:
+            return fechas_en_texto(texto[coincidencia.start():], anio_referencia), siguiente
+        if _OTRAS_ETAPAS.search(texto):
+            break
+    return [], None
+
+
+def fin_de_rango_partido(lineas: list[str], indice: int, anio_referencia: int | None = None) -> list[date]:
+    """
+    Si el renglón `indice` termina en un rango abierto («… Del 7 de
+    diciembre de 2026»), las fechas del «al …» del renglón siguiente; si no,
+    lista vacía. Lo usa también enriquecer_convocatoria.extraer_fecha_cierre.
+    """
+    if not _RANGO_ABIERTO.search(normalizar(lineas[indice])):
+        return []
+    return _fin_de_rango(lineas, indice, anio_referencia)[0]
+
+
 def _prioridad(texto_normalizado: str) -> int:
     for prioridad, patron in _CLAVES_CIERRE:
         if patron.search(texto_normalizado):
@@ -143,6 +190,9 @@ def extraer_cierre_calendario(
     candidatas: list[tuple[int, date, str]] = []
 
     for indice, linea in enumerate(lineas):
+        if not linea.strip():
+            continue
+
         actual = normalizar(linea)
         # La actividad puede venir partida: «Cierre de recepción de» + «solicitudes.»
         contexto = normalizar(" ".join(lineas[indice:indice + 2]))
@@ -164,9 +214,16 @@ def extraer_cierre_calendario(
         fechas = fechas_en_texto(linea, anio_referencia)
         evidencia = linea
 
-        # Tabla: la fecha quedó en la línea de abajo o de arriba.
+        # «Del 7 de diciembre de 2026» + renglón siguiente «al 31 de enero de 2027».
+        if fechas and _RANGO_ABIERTO.search(actual):
+            final, renglon = _fin_de_rango(lineas, indice, anio_referencia)
+            if final:
+                fechas = fechas + final
+                evidencia = f"{linea} | {renglon}"
+
+        # Tabla: la fecha quedó en un renglón vecino (abajo o arriba).
         if not fechas:
-            for vecina in (lineas[indice + 1] if indice + 1 < len(lineas) else "", lineas[indice - 1] if indice else ""):
+            for vecina in _vecinos(lineas, indice, VECINOS_TABLA):
                 if vecina and not _OTRAS_ETAPAS.search(normalizar(vecina)) and _prioridad(normalizar(vecina)) in (0, prioridad):
                     fechas = fechas_en_texto(vecina, anio_referencia)
                     if fechas:

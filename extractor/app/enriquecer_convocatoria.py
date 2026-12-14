@@ -17,7 +17,7 @@ import requests
 
 from selectolax.parser import HTMLParser
 
-from app.fechas_convocatoria import anio_de_referencia, extraer_cierre_calendario
+from app.fechas_convocatoria import anio_de_referencia, extraer_cierre_calendario, fin_de_rango_partido
 
 from app.descubrimiento.clasificar_objetivo import (
     clasificar_objetivo_convocatoria,
@@ -923,7 +923,7 @@ def extraer_fecha_cierre(
 
     candidatas = []
 
-    for linea in lineas:
+    for indice, linea in enumerate(lineas):
         normalizada = normalizar_texto(
             linea
         )
@@ -942,6 +942,11 @@ def extraer_fecha_cierre(
         fechas = fechas_en_linea(
             linea
         )
+
+        # «Recepción … Del 7 de diciembre de 2026» + renglón siguiente
+        # «al 31 de enero de 2027» (tablas de calendario leídas por OCR).
+        if fechas:
+            fechas = list(fechas) + fin_de_rango_partido(lineas, indice)
 
         for fecha in fechas:
             prioridad = 1

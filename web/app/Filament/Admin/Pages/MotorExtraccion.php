@@ -88,7 +88,7 @@ class MotorExtraccion extends Page
             $api = false;
         }
 
-        $activa = EjecucionScraping::query()->whereIn('estado', ['INICIADO', 'EJECUTANDO'])->latest('id')->first();
+        $activa = EjecucionScraping::query()->enCurso()->latest('id')->first();
         $ultima = EjecucionScraping::query()->latest('id')->first();
 
         $partes = [
@@ -126,13 +126,7 @@ class MotorExtraccion extends Page
 
         $hayEjecucionActiva =
             EjecucionScraping::query()
-                ->whereIn(
-                    'estado',
-                    [
-                        'INICIADO',
-                        'EJECUTANDO',
-                    ]
-                )
+                ->enCurso()
                 ->exists();
 
         if ($hayEjecucionActiva) {
@@ -477,13 +471,7 @@ class MotorExtraccion extends Page
 
         $ejecucionActiva =
             EjecucionScraping::query()
-                ->whereIn(
-                    'estado',
-                    [
-                        'INICIADO',
-                        'EJECUTANDO',
-                    ]
-                )
+                ->enCurso()
                 ->orderByDesc(
                     'fecha_inicio'
                 )

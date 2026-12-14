@@ -1585,6 +1585,7 @@ def ejecutar(
     cantidad_google: int,
     max_dominios: int,
     guardar: bool = False,
+    max_noticias: int | None = None,
 ) -> None:
     print(
         "=" * 70
@@ -1667,11 +1668,15 @@ def ejecutar(
         "=" * 70
     )
 
+    # Noticias que se abren para buscar el enlace oficial. Antes eran
+    # siempre max(8, 2 × max_dominios) = 10 en el ciclo; ahora se pueden
+    # pedir más sin explorar más dominios.
     directo = procesar_resultados_google(
         resultados_google,
-        max_resultados=max(
-            8,
-            max_dominios * 2,
+        max_resultados=(
+            max_noticias
+            if max_noticias
+            else max(8, max_dominios * 2)
         ),
     )
 
@@ -2537,6 +2542,16 @@ def main() -> None:
 
 
     parser.add_argument(
+        "--max-noticias",
+        type=int,
+        default=None,
+        help=(
+            "Noticias de Google News que se abren por ciclo "
+            "(1-60). Sin valor: 2 × --max-dominios, mínimo 8."
+        ),
+    )
+
+    parser.add_argument(
         "--guardar",
         action="store_true",
         help=(
@@ -2572,7 +2587,16 @@ def main() -> None:
             "entre 1 y 20."
         )
 
+    if argumentos.max_noticias is not None and not (
+        1 <= argumentos.max_noticias <= 60
+    ):
+        parser.error(
+            "--max-noticias debe estar entre 1 y 60."
+        )
+
     ejecutar(
+        max_noticias=argumentos.max_noticias,
+
         cantidad_google=
             argumentos.cantidad_google,
 

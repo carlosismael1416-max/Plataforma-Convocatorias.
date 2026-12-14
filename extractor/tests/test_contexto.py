@@ -84,7 +84,10 @@ class ContextoTest(unittest.TestCase):
 
     def test_nota_sobre_becas_no_sube_un_titulo_sin_la_palabra(self):
         # Caso real: el PDF "Convocatoria BEXT ET JICA 2026" enlazado
-        # desde una nota sobre becas para ir a Japón.
+        # desde una nota sobre becas para ir a Japón. El contexto no lo
+        # sube a ACEPTAR; «BEXT» (Becas al Extranjero) lo marca como beca,
+        # que se aprueba solo si es de un sitio oficial y está vigente
+        # (app/evaluar_descubrimientos.py).
         self.assertEqual(
             clasificar(
                 "Convocatoria BEXT ET JICA 2026",
@@ -92,7 +95,7 @@ class ContextoTest(unittest.TestCase):
                 "tecnología. La beca cubre proyectos de investigación "
                 "y un apoyo económico mensual.",
             ),
-            ("CONVOCATORIA_GENERAL", "REVISION"),
+            ("BECA", "REVISION"),
         )
 
     def test_texto_principal_ignora_menus_y_laterales(self):

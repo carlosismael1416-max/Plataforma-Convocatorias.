@@ -357,9 +357,17 @@ def ejecutar_proceso_stream(
     }
 
 
+# Noticias de Google News que el descubridor abre por ciclo para buscar el
+# enlace oficial. Eran 10. Medido el 14-dic-2026 con 25: se abrieron 20
+# (las demás no eran candidatas), 5 candidatos en vez de 2, 49 s en vez de
+# 42 s y ~60 MB de memoria. Se cambia con --max-noticias.
+MAX_NOTICIAS = 25
+
+
 def ejecutar_descubridor(
     cantidad_google: int,
     max_dominios: int,
+    max_noticias: int = MAX_NOTICIAS,
 ) -> dict:
     comando = [
         sys.executable,
@@ -374,6 +382,11 @@ def ejecutar_descubridor(
         "--max-dominios",
         str(
             max_dominios
+        ),
+
+        "--max-noticias",
+        str(
+            max_noticias
         ),
 
         "--guardar",
@@ -406,6 +419,7 @@ SEGUNDOS_MIN_FUENTE = 420
 # contar). Secuencial y con 2 s entre peticiones: unos 2-3 minutos por fuente
 # aun en el peor caso.
 LIMITE_FUENTES = 30
+
 
 
 def fuentes_pendientes(conexion, solo: list[int] | None = None) -> list[dict]:
@@ -592,6 +606,7 @@ def ejecutar_ciclo(
     max_revalidaciones: int | None = None,
     solo_fuentes: list[int] | None = None,
     con_descubrimiento: bool = True,
+    max_noticias: int = MAX_NOTICIAS,
 ) -> dict:
     terminar_antes_de = (
         time.monotonic()
@@ -682,7 +697,7 @@ def ejecutar_ciclo(
         # La carga inicial puede pedir solo fuentes oficiales: sin
         # búsqueda de noticias ni evaluación de dominios nuevos.
         if con_descubrimiento:
-            descubrimiento = ejecutar_descubridor(cantidad_google, max_dominios)
+            descubrimiento = ejecutar_descubridor(cantidad_google, max_dominios, max_noticias)
         else:
             print("Omitido (la carga inicial pidió solo fuentes oficiales).")
             descubrimiento = {"ok": True, "codigo": 0, "error": None, "salida": "", "duracion_segundos": 0, "omitido": True}
@@ -1041,6 +1056,13 @@ def main() -> None:
 
     # Carga inicial con selección (app/carga_inicial.py corre cada ronda
     # como proceso aparte y lee el resultado de --resultado-json).
+    parser.add_argument(
+        "--max-noticias",
+        type=int,
+        default=MAX_NOTICIAS,
+        help="Noticias de Google News que se abren por ciclo (1-60).",
+    )
+
     parser.add_argument("--solo-fuentes", default=None, help="Ids separados por coma.")
     parser.add_argument("--sin-descubrimiento", action="store_true")
     parser.add_argument("--resultado-json", default=None)
@@ -1080,6 +1102,8 @@ def main() -> None:
         ),
 
         limite_fuentes=max(1, min(args.limite_fuentes, 50)),
+
+        max_noticias=max(1, min(args.max_noticias, 60)),
 
         max_revalidaciones=(
             max(1, min(args.max_revalidaciones, 30))
