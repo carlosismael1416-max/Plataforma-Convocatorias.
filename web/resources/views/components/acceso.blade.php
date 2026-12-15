@@ -7,7 +7,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $titulo }} | Proyec Radar</title>
+    <title>{{ $titulo }} | RadarPro</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=dm-sans:400,500,600,700|inter:400,500,600&display=swap" rel="stylesheet">
@@ -186,7 +186,7 @@
             border-top: 1px solid #E2E8F0;
         }
 
-        /* Logotipo de Proyec Radar sobre el formulario (en pantallas chicas,
+        /* Logotipo de RadarPro sobre el formulario (en pantallas chicas,
            donde no se ve el panel). */
         .logo-app {
             display: block;
@@ -354,14 +354,14 @@
 </head>
 <body>
     <aside class="panel">
-        <img class="panel-emblema" src="{{ asset('images/proyec-radar-emblema.png') }}" alt="" aria-hidden="true">
+        <img class="panel-emblema" src="{{ asset('images/radarpro-emblema.png') }}" alt="" aria-hidden="true">
 
         <div class="marca">
             <span class="marca-icono">
-                <img src="{{ asset('images/proyec-radar-icono.png') }}" alt="" width="52" height="52">
+                <img src="{{ asset('images/radarpro-icono.png') }}" alt="" width="52" height="52">
             </span>
             <div>
-                <div class="marca-nombre">Proyec<span>Radar</span></div>
+                <div class="marca-nombre">Radar<span>Pro</span></div>
                 <div class="marca-inst">
                     <img src="{{ asset('images/itsva-escudo.png') }}" alt="Escudo del Instituto Tecnológico Superior de Valladolid" width="22" height="22">
                     Instituto Tecnológico Superior de Valladolid
@@ -401,7 +401,7 @@
         </div>
 
         <div class="panel-pie">
-            <span>© {{ now()->year }} Proyec Radar · Instituto Tecnológico Superior de Valladolid</span>
+            <span>© {{ now()->year }} RadarPro · Instituto Tecnológico Superior de Valladolid</span>
             <span class="panel-pie-logos">
                 <img class="tecnm" src="{{ asset('images/tecnm-logo.png') }}" alt="Tecnológico Nacional de México">
                 <img class="escudo" src="{{ asset('images/itsva-escudo.png') }}" alt="Escudo del Instituto Tecnológico Superior de Valladolid" width="34" height="34">
@@ -411,7 +411,7 @@
 
     <main class="lado-form">
         <div class="form-ctn">
-            <img class="logo-app" src="{{ asset('images/proyec-radar-logo.png') }}" alt="Proyec Radar" width="131" height="110">
+            <img class="logo-app" src="{{ asset('images/radarpro-logo.png') }}" alt="RadarPro" width="131" height="110">
 
             <div class="encabezado">
                 <h1>{{ $titulo }}</h1>

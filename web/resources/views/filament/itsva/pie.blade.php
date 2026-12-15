@@ -1,8 +1,8 @@
-{{-- Pie de página de los tres paneles: Proyec Radar junto a los logos
+{{-- Pie de página de los tres paneles: RadarPro junto a los logos
      institucionales del TecNM y del ITSVA. --}}
 <footer class="itsva-pie">
     <span class="itsva-pie-app">
-        <img src="{{ asset('images/proyec-radar-nombre.png') }}" alt="Proyec Radar" width="121" height="18">
+        <img src="{{ asset('images/radarpro-nombre.png') }}" alt="RadarPro" width="86" height="18">
         <span>© {{ now()->year }} · Instituto Tecnológico Superior de Valladolid</span>
     </span>
     <span class="itsva-pie-inst">

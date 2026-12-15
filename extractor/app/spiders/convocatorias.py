@@ -12,7 +12,7 @@ from app.procesar_revision_resultado import (
 from app.analizar_pdf import analizar_pdf_bytes
 from app.resolver_fecha_cierre import resolver_fecha_cierre
 from app.urls import hash_url
-from app.guardar_resultado_scrapy import es_anterior_al_historial
+from app.guardar_resultado_scrapy import es_anterior_al_historial, es_posterior_al_rango
 
 # Páginas de una categoría de SECIHTI que se recorren buscando
 # convocatorias nuevas (las registradas no cuentan para el límite).
@@ -128,7 +128,7 @@ class ConvocatoriasSpider(scrapy.Spider):
             return True
         # De antes de 2025 por los años de su URL (/convocatoria-2019/...):
         # no se descarga ni gasta el límite de la fuente.
-        if es_anterior_al_historial("", url, None):
+        if es_anterior_al_historial("", url, None) or es_posterior_al_rango("", url, None):
             self.omitidas_conocidas.add(clave)
             return True
         return False

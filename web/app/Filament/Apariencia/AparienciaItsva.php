@@ -31,7 +31,7 @@ class AparienciaItsva
             ->font('Inter')
             ->sidebarWidth('15rem')
             ->maxContentWidth(Width::Full)
-            ->brandName('Proyec Radar')
+            ->brandName('RadarPro')
             ->brandLogo(fn () => view('filament.itsva.logo'))
             ->brandLogoHeight('auto')
             ->favicon(asset('favicon.png'))

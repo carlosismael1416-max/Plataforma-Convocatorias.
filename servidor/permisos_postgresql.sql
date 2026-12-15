@@ -1,5 +1,5 @@
 -- =====================================================================
--- Proyec Radar: un usuario de PostgreSQL por componente
+-- RadarPro: un usuario de PostgreSQL por componente
 -- =====================================================================
 --
 --   radar_web    Web (Laravel). Dueño de la base y de las tablas; es el

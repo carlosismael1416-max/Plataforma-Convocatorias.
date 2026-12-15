@@ -4,7 +4,11 @@ namespace App\Filament\Admin\Pages;
 
 use App\Filament\Concerns\ControlaMotor;
 use App\Models\BitacoraError;
+use App\Services\CargaInicial;
 use App\Services\InterruptorMotor;
+use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Toggle;
 use App\Models\EjecucionScraping;
 use App\Models\Fuente;
 use App\Models\User;
@@ -322,12 +326,62 @@ class MotorExtraccion extends Page
 
 
     /**
-     * Carga inicial de convocatorias 2025-2026 (extractor/app/carga_inicial.py):
-     * es opcional y no arranca sola. El Dashboard la ofrece con selección de
-     * fuentes; este botón la lanza (o la repite) con todas las fuentes activas.
+     * Carga inicial de convocatorias (extractor/app/carga_inicial.py): es
+     * opcional y no arranca sola. El botón abre una ventana para elegir los
+     * años (2025, 2026 o los dos), las fuentes y si se buscan noticias.
      */
-    public function iniciarCargaInicial(bool $repetir = false): void
+    public function cargaInicialAction(): Action
     {
+        return Action::make('cargaInicial')
+            ->label(fn (): string => CargaInicial::estado()['completada'] ? 'Repetir carga' : 'Iniciar carga inicial')
+            ->modalHeading('Descarga inicial de convocatorias')
+            ->modalDescription('Elige qué años y qué fuentes descargar. Corre en segundo plano y puede tardar varias horas; no duplica convocatorias.')
+            ->modalSubmitActionLabel('Iniciar descarga')
+            ->modalWidth('lg')
+            ->schema([
+                CheckboxList::make('anios')
+                    ->label('Años')
+                    ->options(array_combine(CargaInicial::ANIOS, array_map('strval', CargaInicial::ANIOS)))
+                    ->default(CargaInicial::ANIOS)
+                    ->columns(2)
+                    ->required()
+                    ->validationMessages(['required' => 'Elige al menos un año.']),
+                CheckboxList::make('fuentes')
+                    ->label('Fuentes oficiales')
+                    ->options(fn (): array => CargaInicial::fuentesDisponibles()->pluck('nombre', 'id')->all())
+                    ->default(fn (): array => CargaInicial::fuentesDisponibles()->pluck('id')->map(fn ($id) => (int) $id)->all())
+                    ->bulkToggleable(),
+                Toggle::make('noticias')
+                    ->label('Buscar también en noticias de Google')
+                    ->default(true),
+            ])
+            ->action(function (array $data): void {
+                $this->iniciarCargaInicial(
+                    array_map('intval', $data['anios'] ?? []),
+                    array_map('intval', $data['fuentes'] ?? []),
+                    (bool) ($data['noticias'] ?? false),
+                );
+            });
+    }
+
+    /**
+     * @param  list<int>  $anios
+     * @param  list<int>  $fuentes
+     */
+    public function iniciarCargaInicial(array $anios, array $fuentes, bool $noticias): void
+    {
+        if ($anios === []) {
+            Notification::make()->title('Elige al menos un año')->warning()->send();
+
+            return;
+        }
+
+        if ($fuentes === [] && ! $noticias) {
+            Notification::make()->title('Elige qué descargar')->body('Marca al menos una fuente o las noticias.')->warning()->send();
+
+            return;
+        }
+
         if (! InterruptorMotor::activo()) {
             Notification::make()->title('Motor apagado')->body('Enciende el motor para hacer la carga inicial.')->warning()->send();
 
@@ -335,9 +389,11 @@ class MotorExtraccion extends Page
         }
 
         try {
-            $respuesta = Http::acceptJson()->timeout(5)->post(
-                rtrim((string) config('services.extractor.url', 'http://127.0.0.1:8001'), '/') . '/carga-inicial' . ($repetir ? '?forzar=true' : '')
-            );
+            $respuesta = CargaInicial::iniciar($fuentes, $noticias, auth()->user(), $anios, forzar: true);
+        } catch (\Illuminate\Auth\Access\AuthorizationException $error) {
+            Notification::make()->title('Sin permiso')->body($error->getMessage())->danger()->send();
+
+            return;
         } catch (\Throwable $error) {
             report($error);
             Notification::make()->title('Motor de extracción no disponible')->body('Verifica que la API del extractor esté en línea.')->danger()->send();
@@ -346,14 +402,14 @@ class MotorExtraccion extends Page
         }
 
         if ($respuesta->status() !== 202) {
-            Notification::make()->title('No se pudo iniciar la carga')->body((string) ($respuesta->json('detail') ?: 'HTTP ' . $respuesta->status()))->warning()->send();
+            Notification::make()->title('No se pudo iniciar la carga')->body(CargaInicial::mensajeError($respuesta))->warning()->send();
 
             return;
         }
 
         Notification::make()
             ->title('Carga inicial en marcha')
-            ->body('Corre en segundo plano y puede tardar varias horas. Recibirás una notificación al terminar.')
+            ->body('Descargando convocatorias de ' . CargaInicial::textoAnios(CargaInicial::aniosValidos($anios)) . '. Corre en segundo plano y puede tardar varias horas. Recibirás una notificación al terminar.')
             ->success()
             ->send();
     }

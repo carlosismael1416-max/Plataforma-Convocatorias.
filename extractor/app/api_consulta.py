@@ -1,5 +1,5 @@
 """
-API de consulta de Proyec Radar (solo lectura).
+API de consulta de RadarPro (solo lectura).
 
 Expone las convocatorias publicadas para otros sistemas (una app móvil,
 otro sistema del Tec, reportes). No reemplaza a la web: Laravel sigue

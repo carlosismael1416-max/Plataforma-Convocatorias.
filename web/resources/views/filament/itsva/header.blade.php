@@ -10,7 +10,7 @@
         ->first(fn ($item) => $item->isActive())
         ?->getLabel()
         ?? (is_string($pagina) && is_subclass_of($pagina, \Filament\Pages\Page::class) ? $pagina::getNavigationLabel() : null)
-        ?? 'Proyec Radar';
+        ?? 'RadarPro';
 
     $paginas = collect(filament()->getPages());
     $buscador = $paginas->first(fn (string $p): bool => class_basename($p) === 'BuscarConvocatorias');

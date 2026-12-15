@@ -1,10 +1,10 @@
-# Instalar Proyec Radar paso a paso (guía para principiantes)
+# Instalar RadarPro paso a paso (guía para principiantes)
 
 Esta guía es para alguien que **nunca ha administrado un servidor**. No
 necesitas saber programar: solo copiar, pegar y revisar que cada paso
 salga bien antes de seguir.
 
-Al terminar tendrás Proyec Radar funcionando en internet, con su
+Al terminar tendrás RadarPro funcionando en internet, con su
 dirección propia (por ejemplo `https://radar.itsva.edu.mx`), con candado
 de seguridad (HTTPS), respaldos diarios y el motor que busca
 convocatorias cada 6 horas.
@@ -440,7 +440,7 @@ chmod g+x /opt/proyec-radar /opt/proyec-radar/web
 chmod -R g+rX /opt/proyec-radar/web/public
 chmod 600 /opt/proyec-radar/web/.env /opt/proyec-radar/extractor/.env
 systemctl restart nginx php8.3-fpm
-sudo -u www-data cat /opt/proyec-radar/web/public/images/proyec-radar-icono.png > /dev/null && echo "1 OK: Nginx lee la carpeta pública"
+sudo -u www-data cat /opt/proyec-radar/web/public/images/radarpro-icono.png > /dev/null && echo "1 OK: Nginx lee la carpeta pública"
 sudo -u www-data cat /opt/proyec-radar/web/.env > /dev/null 2>&1 || echo "2 OK: Nginx NO lee las contraseñas"
 sudo -u www-data ls /opt/proyec-radar/web/storage > /dev/null 2>&1 || echo "3 OK: Nginx NO entra a los documentos"
 ```
@@ -573,7 +573,7 @@ otra con `(v6)`).
    - O pulsa **Omitir**: el motor irá trayendo lo nuevo cada 6 horas.
 5. Da de alta los departamentos y los usuarios (docentes y directivos).
 
-✅ **Salió bien si** entras al panel y ves el menú con el logo de Proyec Radar.
+✅ **Salió bien si** entras al panel y ves el menú con el logo de RadarPro.
 
 ---
 
