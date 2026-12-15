@@ -29,7 +29,8 @@ class CategoriasTable
                     ->sortable(),
                 IconColumn::make('estado')
                     ->label('Activa')
-                    ->boolean(),
+                    ->boolean()
+                    ->sortable(),
             ])
             ->recordActions([
                 EditAction::make()->label('Editar')->iconButton()->tooltip('Editar'),

@@ -29,15 +29,19 @@ class ArchivosRelationManager extends RelationManager
 
                 TextColumn::make('tipo_archivo')
                     ->label('Tipo')
-                    ->badge(),
+                    ->badge()
+                    ->sortable(),
 
                 TextColumn::make('mime_type')
-                    ->label('Formato'),
+                    ->label('Formato')
+                    ->sortable(),
 
                 TextColumn::make('url_archivo')
                     ->label('Enlace')
                     ->limit(50)
                     ->copyable(),
-            ]);
+            ])
+            ->emptyStateHeading('Sin documentos adjuntos')
+            ->emptyStateDescription('Aquí aparecen las bases, anexos y formatos que el motor encontró en la página oficial.');
     }
 }

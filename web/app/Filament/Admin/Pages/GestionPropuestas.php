@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Filament\Concerns\OrdenPorEtiqueta;
 use App\Models\CategoriaGasto;
 use App\Models\PresupuestoItem;
 use App\Models\User;
@@ -23,6 +24,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
@@ -103,6 +105,22 @@ class GestionPropuestas extends Page implements HasTable
         ];
     }
 
+    /** El nivel se ordena por jerarquía: capítulo, concepto, genérica, específica. */
+    private static function ordenNivel(): \Closure
+    {
+        return fn ($query, string $direction) => $query->orderByRaw(
+            "array_position(array['CAPITULO','CONCEPTO','PARTIDA_GENERICA','PARTIDA_ESPECIFICA']::text[], categorias_gasto.nivel::text) " . ($direction === 'desc' ? 'desc' : 'asc'));
+    }
+
+    /** «1000 · Servicios personales», con el nombre del capítulo en el catálogo. */
+    private static function tituloCapitulo(string $clave): string
+    {
+        static $nombres = null;
+        $nombres ??= CategoriaGasto::query()->where('nivel', 'CAPITULO')->pluck('nombre', 'clave')->all();
+
+        return isset($nombres[$clave]) ? $clave . ' · ' . $nombres[$clave] : 'Capítulo ' . $clave;
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -132,7 +150,8 @@ class GestionPropuestas extends Page implements HasTable
                         ->orWhereRaw(self::SIN_ACENTOS_NOMBRE . ' like ?', ['%' . Str::lower(Str::ascii(trim($search))) . '%'])
                         ->orWhereRaw(self::SIN_ACENTOS_DESCRIPCION . ' like ?', ['%' . Str::lower(Str::ascii(trim($search))) . '%']))
                     ->wrap()
-                    ->grow(),
+                    ->grow()
+                    ->sortable(),
                 TextColumn::make('nivel')
                     ->label('Nivel')
                     ->badge()
@@ -143,6 +162,7 @@ class GestionPropuestas extends Page implements HasTable
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => CategoriaGasto::NIVELES[$state] ?? $state)
+                    ->sortable(query: self::ordenNivel())
                     ->description(fn (CategoriaGasto $record): ?string => match (true) {
                         in_array($record->nivel, ['CAPITULO', 'CONCEPTO'], true) => (int) $record->hijas_count . ' dentro',
                         $record->nivel === 'PARTIDA_GENERICA' && (int) $record->hijas_count > 0 => (int) $record->hijas_count . ((int) $record->hijas_count === 1 ? ' específica' : ' específicas'),
@@ -157,6 +177,7 @@ class GestionPropuestas extends Page implements HasTable
                         default => 'info',
                     })
                     ->formatStateUsing(fn (string $state): string => CategoriaGasto::TIPOS_GASTO[$state] ?? $state)
+                    ->sortable(query: OrdenPorEtiqueta::de('tipo_gasto', CategoriaGasto::TIPOS_GASTO))
                     ->toggleable(),
                 TextColumn::make('usos_count')
                     ->label('Usos')
@@ -165,6 +186,8 @@ class GestionPropuestas extends Page implements HasTable
                     ->color(fn ($state): string => (int) $state > 0 ? 'success' : 'gray')
                     ->formatStateUsing(fn ($state): string => (int) $state > 0 ? (string) $state : '—')
                     ->tooltip('Conceptos de presupuesto que la usan')
+                    // usos_count es un subselect: se ordena por el alias, sin tabla.
+                    ->sortable(query: fn ($query, string $direction) => $query->orderBy('usos_count', $direction))
                     ->toggleable(),
                 IconColumn::make('activa')
                     ->label('Se ofrece')
@@ -177,6 +200,7 @@ class GestionPropuestas extends Page implements HasTable
                     ->label('Modificada')
                     ->since()
                     ->dateTimeTooltip('d/m/Y H:i')
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
@@ -200,6 +224,26 @@ class GestionPropuestas extends Page implements HasTable
                     ->placeholder('Todas')
                     ->trueLabel('Se ofrecen')
                     ->falseLabel('No se ofrecen'),
+            ])
+            // Separar el catálogo por capítulo (1000 a 6000), tipo de gasto o nivel.
+            ->groups([
+                Group::make('capitulo')
+                    ->label('Capítulo')
+                    ->collapsible()
+                    ->getKeyFromRecordUsing(fn (CategoriaGasto $record): string => substr($record->clave, 0, 1) . '000')
+                    ->getTitleFromRecordUsing(fn (CategoriaGasto $record): string => self::tituloCapitulo(substr($record->clave, 0, 1) . '000'))
+                    ->orderQueryUsing(fn ($query, string $direction) => $query->orderByRaw('left(categorias_gasto.clave, 1) ' . ($direction === 'desc' ? 'desc' : 'asc')))
+                    ->scopeQueryByKeyUsing(fn ($query, ?string $key) => $query->where('clave', 'like', substr((string) $key, 0, 1) . '%')),
+                Group::make('tipo_gasto')
+                    ->label('Tipo de gasto')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (CategoriaGasto $record): string => CategoriaGasto::TIPOS_GASTO[$record->tipo_gasto] ?? (string) $record->tipo_gasto)
+                    ->orderQueryUsing(OrdenPorEtiqueta::de('tipo_gasto', CategoriaGasto::TIPOS_GASTO)),
+                Group::make('nivel')
+                    ->label('Nivel')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (CategoriaGasto $record): string => CategoriaGasto::NIVELES[$record->nivel] ?? (string) $record->nivel)
+                    ->orderQueryUsing(self::ordenNivel()),
             ])
             ->headerActions([
                 CreateAction::make()

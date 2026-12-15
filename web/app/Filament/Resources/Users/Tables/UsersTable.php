@@ -164,6 +164,9 @@ class UsersTable
                     ->label('Editar'),
             ])
 
+            ->emptyStateHeading('No hay usuarios con esos filtros')
+            ->emptyStateDescription('Quita los filtros o busca por otro nombre o correo. Para dar de alta a alguien usa «Nuevo usuario».')
+
             ->defaultSort(
                 'created_at',
                 'desc'

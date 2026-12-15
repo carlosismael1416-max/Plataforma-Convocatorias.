@@ -475,14 +475,16 @@
                         </button>
                     @else
                         <button type="button" wire:click="guardarEnMis({{ $convocatoria->id }})"
-                            wire:loading.attr="disabled" class="detalle-btn detalle-btn-primary">
+                            wire:loading.attr="disabled" class="detalle-btn detalle-btn-primary"
+                            title="La agrega a tu lista para darle seguimiento y recibir avisos si cambia">
                             + Guardar en Mis convocatorias
                         </button>
                     @endif
 
                     <button type="button" wire:click="alternarFavorita({{ $convocatoria->id }})"
                         wire:loading.attr="disabled" class="detalle-btn {{ $favorita ? 'detalle-btn-fav' : 'detalle-btn-secondary' }}"
-                        aria-pressed="{{ $favorita ? 'true' : 'false' }}">
+                        aria-pressed="{{ $favorita ? 'true' : 'false' }}"
+                        title="{{ $favorita ? 'Quitar de favoritas' : 'Marcar como favorita para encontrarla rápido en Mis convocatorias' }}">
                         {{ $favorita ? '★ Favorita · Quitar' : '☆ Marcar favorita' }}
                     </button>
 

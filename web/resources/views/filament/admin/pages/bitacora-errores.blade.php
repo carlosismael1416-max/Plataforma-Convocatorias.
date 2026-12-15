@@ -26,6 +26,9 @@
     .bit-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; padding: 12px; border: 1px solid #DDE3EE; border-radius: 14px; background: #fff; }
     .bit-filtros input, .bit-filtros select { min-height: 40px; max-width: 100%; border: 1px solid #DDE3EE; border-radius: 9px; padding: 0 12px; font-size: 13px; background: #F8FAFC; color: #0F1827; }
     .bit-filtros input { flex: 1 1 280px; }
+    .bit-grupo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 16px; border-top: 1px solid #DDE3EE; border-left: 4px solid #1B365D; background: #F4F7FA; color: #1B365D; font-size: 13px; font-weight: 800; }
+    .bit-grupo:first-child { border-top: 0; }
+    .bit-grupo span { color: #64748B; font-size: 12px; font-weight: 700; }
     .bit-limpiar { border: 0; background: transparent; color: #047857; font-size: 13px; font-weight: 700; cursor: pointer; }
     .bit-contexto { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: #EFF6FF; color: #1E3A8A; font-size: 13px; }
 
@@ -86,6 +89,11 @@
             <option value="resuelto">Resueltas</option>
             <option value="hoy">De hoy</option>
         </select>
+        <select wire:model.live="agrupar" aria-label="Agrupar" title="Separa la lista en bloques, con el total de cada uno">
+            <option value="">Sin agrupar</option>
+            <option value="origen">Agrupar por origen</option>
+            <option value="estado">Agrupar por estado</option>
+        </select>
         @if ($hayFiltros)
             <button type="button" class="bit-limpiar" wire:click="limpiarFiltros">Limpiar filtros</button>
         @endif
@@ -99,7 +107,21 @@
     @endif
 
     <div class="bit-lista">
+        @php $grupoAnterior = null; @endphp
         @forelse ($errores as $error)
+            @if ($agrupar !== '' && $error->grupo !== $grupoAnterior)
+                @php
+                    $grupoAnterior = $error->grupo;
+                    $tituloGrupo = $agrupar === 'origen'
+                        ? ($origenes[$error->grupo][0] ?? 'Motor')
+                        : ($error->grupo === 'resuelto' ? 'Resueltas' : 'Pendientes');
+                    $totalGrupo = (int) ($conteoGrupos[$error->grupo] ?? 0);
+                @endphp
+                <div class="bit-grupo" wire:key="grupo-{{ $error->grupo }}-{{ $error->id }}">
+                    {{ $tituloGrupo }}
+                    <span>{{ $totalGrupo }} {{ $totalGrupo === 1 ? 'incidencia' : 'incidencias' }}</span>
+                </div>
+            @endif
             @php
                 [$textoTipo, $iconoTipo, $origen] = \App\Filament\Admin\Pages\BitacoraErrores::infoTipo($error->tipo_error);
                 [$textoOrigen, $fondoOrigen, $colorOrigen] = $origenes[$origen];
