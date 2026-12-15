@@ -5,7 +5,10 @@ namespace App\Filament\Resources\DescubrimientoWebs\Tables;
 use App\Filament\Resources\Convocatorias\ConvocatoriaResource;
 use App\Filament\Resources\DescubrimientoWebs\DescubrimientoWebResource;
 use App\Filament\Concerns\OrdenPorEtiqueta;
+use App\Models\Convocatoria;
 use App\Models\DescubrimientoWeb;
+use App\Support\TipoOportunidad;
+use Filament\Support\Colors\Color;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -34,6 +37,16 @@ class DescubrimientoWebsTable
         };
     }
 
+    /** Tipo de la convocatoria que generó o, si aún no hay, el estimado. */
+    private static function queEs(DescubrimientoWeb $record): string
+    {
+        if ($record->convocatoria_id && $record->convocatoria) {
+            return $record->convocatoria->tipo ?? 'FINANCIAMIENTO';
+        }
+
+        return TipoOportunidad::adivinar($record->titulo, $record->url_original) ?? 'SIN_PISTAS';
+    }
+
     public static function configure(Table $table): Table
     {
         // Columnas técnicas ocultas por defecto; se pueden mostrar con
@@ -42,6 +55,7 @@ class DescubrimientoWebsTable
             ->toggleable(isToggledHiddenByDefault: true);
 
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('convocatoria:id,tipo'))
             ->defaultSort('id', 'desc')
             ->recordUrl(fn (DescubrimientoWeb $record): string => DescubrimientoWebResource::getUrl('view', ['record' => $record]))
             ->columns([
@@ -56,6 +70,29 @@ class DescubrimientoWebsTable
                     ->tooltip(fn (DescubrimientoWeb $record): ?string => $record->url_original)
                     ->sortable()
                     ->grow(),
+
+                TextColumn::make('que_es')
+                    ->label('Qué es')
+                    ->badge()
+                    ->state(fn (DescubrimientoWeb $record): string => self::queEs($record))
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'NO_APLICA' => 'No es oportunidad',
+                        'SIN_PISTAS' => 'Por confirmar',
+                        default => implode(' ', array_reverse(array_slice(Convocatoria::TIPOS[$state] ?? [$state, ''], 0, 2))),
+                    })
+                    ->color(fn (string $state): array|string => match ($state) {
+                        'BECA' => Color::Purple,
+                        'PREMIO' => Color::Amber,
+                        'CONCURSO' => Color::Pink,
+                        'EVENTO' => Color::Cyan,
+                        'FORMACION' => Color::Emerald,
+                        'PROGRAMA' => Color::Indigo,
+                        'FINANCIAMIENTO' => Color::Blue,
+                        default => 'gray',
+                    })
+                    ->tooltip(fn (DescubrimientoWeb $record): string => $record->convocatoria_id
+                        ? 'Tipo con el que quedó la convocatoria'
+                        : 'Estimado por el título y la dirección; el motor lo confirma al convertirlo'),
 
                 TextColumn::make('estado')
                     ->label('Estado')

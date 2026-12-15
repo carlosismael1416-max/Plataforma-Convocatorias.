@@ -337,6 +337,9 @@
                 <div class="stat-help">
                     {{ $totalScraping }} del bot ·
                     {{ $totalManuales }} manuales
+                    @if ($noAplican > 0)
+                        · {{ $noAplican }} ocultas
+                    @endif
                 </div>
             </button>
 
@@ -446,7 +449,7 @@
                 </div>
 
                 <div class="table-description">
-                    Incluye todas, en cualquier estado. Usa las tarjetas de arriba o los filtros para acotar; toda la fila abre el detalle.
+                    Incluye las que se pueden aprobar y las ya aprobadas, en cualquier estado. Lo que no es una oportunidad (secciones de un sitio, resultados, vacantes) queda oculto: se ve con el filtro Tipo → «No aplica».
                 </div>
 
             </div>

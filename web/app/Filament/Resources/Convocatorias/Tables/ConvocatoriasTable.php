@@ -53,6 +53,11 @@ class ConvocatoriasTable
         Table $table
     ): Table {
         return $table
+            // Lo que no aplica (secciones de un sitio, resultados, vacantes,
+            // no elegibles) no se lista; se ve con el filtro Tipo → «No aplica».
+            ->modifyQueryUsing(fn (Builder $query, $livewire) => ($livewire->tableFilters['tipo']['value'] ?? null) === 'NO_APLICA'
+                ? $query
+                : $query->noOcultas())
             ->columns([
                 // Título con el organismo debajo: una sola columna ancha en vez
                 // de dos angostas (antes la tabla obligaba a desplazarse).
@@ -83,6 +88,7 @@ class ConvocatoriasTable
                         'CONCURSO' => Color::Pink,
                         'EVENTO' => Color::Cyan,
                         'FORMACION' => Color::Emerald,
+                        'PROGRAMA' => Color::Indigo,
                         'NO_APLICA' => 'gray',
                         default => Color::Blue,
                     })

@@ -54,9 +54,10 @@ class Convocatoria extends Model
         'FINANCIAMIENTO' => ['Financiamiento', '💰', '#DBEAFE', '#1D4ED8'],
         'BECA' => ['Beca', '🎓', '#EDE9FE', '#6D28D9'],
         'PREMIO' => ['Premio / reconocimiento', '🏆', '#FEF3C7', '#B45309'],
-        'CONCURSO' => ['Concurso', '🥇', '#FCE7F3', '#BE185D'],
+        'CONCURSO' => ['Concurso o hackatón', '🥇', '#FCE7F3', '#BE185D'],
         'EVENTO' => ['Evento', '📅', '#CFFAFE', '#0E7490'],
         'FORMACION' => ['Formación', '📚', '#D1FAE5', '#047857'],
+        'PROGRAMA' => ['Programa', '🧭', '#E0E7FF', '#4338CA'],
     ];
 
     /** A quién va dirigida o a quién puede ayudar. */
