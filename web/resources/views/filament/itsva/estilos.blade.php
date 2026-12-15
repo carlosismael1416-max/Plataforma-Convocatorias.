@@ -55,7 +55,7 @@
         border-bottom: 1px solid rgba(255, 255, 255, .08);
     }
 
-    /* Marca: Proyec Radar arriba; la institución (escudo + nombre) debajo. */
+    /* Marca: RadarPro arriba; la institución (escudo + nombre) debajo. */
     .itsva-logo {
         display: flex;
         flex-direction: column;
@@ -118,7 +118,7 @@
         white-space: normal;
     }
 
-    /* Pie de página de los paneles: Proyec Radar e instituciones. */
+    /* Pie de página de los paneles: RadarPro e instituciones. */
     .itsva-pie {
         display: flex;
         flex-wrap: wrap;

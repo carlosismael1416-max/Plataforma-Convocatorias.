@@ -282,8 +282,8 @@ def analizar_resultados(
         elif estado == "YA_EXISTE":
             duplicados += 1
 
-        elif estado == "ANTERIOR_AL_HISTORIAL":
-            # Convocatoria de antes de 2025: se omite sin que cuente como error.
+        elif estado in {"ANTERIOR_AL_HISTORIAL", "FUERA_DEL_RANGO"}:
+            # Fuera de los años pedidos: se omite sin que cuente como error.
             duplicados += 1
 
         elif estado == "MISMA_CONVOCATORIA":

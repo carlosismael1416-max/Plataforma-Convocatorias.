@@ -588,12 +588,15 @@ class CargaInicialRequest(BaseModel):
     # None = todas las fuentes activas.
     fuentes: list[int] | None = Field(default=None, max_length=200)
     noticias: bool = True
+    # None = 2025 y 2026.
+    anios: list[int] | None = Field(default=None, max_length=2)
 
 
 def lanzar_carga_inicial_si_falta(
     forzar: bool = False,
     fuentes: list[int] | None = None,
     noticias: bool = True,
+    anios: list[int] | None = None,
 ) -> int | None:
     """Lanza app.carga_inicial en segundo plano (un proceso aparte, de baja prioridad). Devuelve el PID."""
     from app.carga_inicial import pendiente
@@ -610,6 +613,8 @@ def lanzar_carga_inicial_si_falta(
         comando += ["--fuentes", ",".join(str(int(f)) for f in fuentes)]
     if not noticias:
         comando.append("--sin-noticias")
+    if anios:
+        comando += ["--anios", ",".join(str(int(a)) for a in anios)]
     # Prioridad baja: si el servidor está ocupado, la web va primero.
     if shutil.which("nice"):
         comando = ["nice", "-n", "10"] + comando
@@ -660,7 +665,14 @@ def iniciar_carga_inicial(forzar: bool = False, datos: CargaInicialRequest | Non
     if datos.fuentes is not None and not datos.fuentes and not datos.noticias:
         raise HTTPException(status_code=422, detail="Elige al menos una fuente o las noticias.")
 
-    pid = lanzar_carga_inicial_si_falta(forzar=True, fuentes=datos.fuentes, noticias=datos.noticias)
+    from app.carga_inicial import ANIOS_DISPONIBLES
+
+    if datos.anios is not None and (not datos.anios or any(a not in ANIOS_DISPONIBLES for a in datos.anios)):
+        raise HTTPException(status_code=422, detail="Elige 2025, 2026 o los dos años.")
+
+    pid = lanzar_carga_inicial_si_falta(
+        forzar=True, fuentes=datos.fuentes, noticias=datos.noticias, anios=datos.anios
+    )
 
     return {"status": "accepted", "message": "La carga inicial empezó en segundo plano.", "process_id": pid}
 

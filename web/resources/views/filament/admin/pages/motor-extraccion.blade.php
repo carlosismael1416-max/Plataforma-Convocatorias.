@@ -620,27 +620,26 @@
 
         @include('filament.itsva.interruptor-motor')
 
-        {{-- Carga inicial 2025-2026 (opcional; con selección de fuentes en el Dashboard). --}}
+        {{-- Carga inicial (opcional): el botón abre una ventana para elegir años, fuentes y noticias. --}}
         <div class="card" style="margin: 16px 0; padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
             <div style="min-width: 0">
-                <strong style="font-size: 14px">Carga inicial de convocatorias 2025-2026</strong>
+                <strong style="font-size: 14px">Carga inicial de convocatorias 2025 – 2026</strong>
                 <div style="font-size: 12px; color: #475569; margin-top: 4px">
                     @if ($cargaInicial['en_curso'])
                         ⏳ En curso desde {{ $cargaInicial['desde']?->format('d/m/Y H:i') }}. Corre en segundo plano; te llegará una notificación al terminar.
                     @elseif ($cargaInicial['omitida'])
-                        Se omitió desde el Dashboard. Puedes hacerla aquí con todas las fuentes activas.
+                        Se omitió desde el Dashboard. Puedes hacerla aquí eligiendo los años y las fuentes.
                     @elseif ($cargaInicial['completada'])
-                        ✓ Ya se hizo. Busca en las fuentes activas las convocatorias de 2025 y 2026, vigentes y cerradas.
+                        ✓ Ya se hizo. Puedes repetirla eligiendo 2025, 2026 o los dos años; no duplica convocatorias.
                     @else
-                        Pendiente y opcional. En el Dashboard puedes elegir qué fuentes descargar u omitirla.
+                        Pendiente y opcional. Elige si quieres 2025, 2026 o los dos años, y qué fuentes descargar.
                     @endif
                 </div>
             </div>
             @unless ($cargaInicial['en_curso'])
                 <button type="button" class="me-carga-btn" style="min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #1A4B8C; background: {{ $cargaInicial['completada'] ? '#fff' : '#1A4B8C' }}; color: {{ $cargaInicial['completada'] ? '#1A4B8C' : '#fff' }}; font-size: 12px; font-weight: 700; cursor: pointer"
-                    wire:click="iniciarCargaInicial({{ $cargaInicial['completada'] ? 'true' : 'false' }})"
-                    @if ($cargaInicial['completada']) wire:confirm="¿Repetir la carga inicial? Puede tardar varias horas; no duplica convocatorias." @endif
-                    wire:loading.attr="disabled" wire:target="iniciarCargaInicial">
+                    wire:click="mountAction('cargaInicial')"
+                    wire:loading.attr="disabled" wire:target="mountAction">
                     {{ $cargaInicial['completada'] ? 'Repetir carga' : 'Iniciar carga inicial' }}
                 </button>
             @endunless

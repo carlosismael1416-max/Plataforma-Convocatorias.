@@ -85,6 +85,34 @@ def es_anterior_al_historial(titulo, url, fecha_cierre, anio_minimo=None):
     return bool(anios) and max(anios) < anio_minimo
 
 
+def anio_maximo_configurado():
+    """Último año aceptado; solo lo fija la carga inicial cuando se pide «solo 2025»."""
+    valor = os.getenv("ANIO_MAXIMO_CONVOCATORIAS", "").strip()
+    return int(valor) if valor.isdigit() else None
+
+
+def es_posterior_al_rango(titulo, url, fecha_cierre, anio_maximo=None):
+    """
+    ¿Es de después del último año pedido? Misma lógica que
+    es_anterior_al_historial, al revés. Sin año máximo, nunca.
+    """
+    anio_maximo = anio_maximo or anio_maximo_configurado()
+
+    if not anio_maximo:
+        return False
+
+    if fecha_cierre:
+        try:
+            return date.fromisoformat(str(fecha_cierre)[:10]).year > anio_maximo
+        except ValueError:
+            pass
+
+    ruta = re.sub(r"/20[0-9]{2}/[01][0-9](?=/)", "/", unquote(url or ""))
+    anios = [int(a) for a in re.findall(r"(?<!\d)(20[0-9]{2})(?!\d)", f"{titulo or ''} {ruta}")]
+
+    return bool(anios) and min(anios) > anio_maximo
+
+
 def buscar_convocatoria(
     cursor,
     url_original,
@@ -267,6 +295,13 @@ def guardar_resultado_scrapy(
     if es_anterior_al_historial(titulo, url_original, fecha_cierre):
         return {
             "estado": "ANTERIOR_AL_HISTORIAL",
+            "convocatoria_id": None,
+        }
+
+    if es_posterior_al_rango(titulo, url_original, fecha_cierre):
+        # Carga inicial de «solo 2025»: lo de 2026 lo trae el ciclo normal.
+        return {
+            "estado": "FUERA_DEL_RANGO",
             "convocatoria_id": None,
         }
 

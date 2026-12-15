@@ -56,15 +56,15 @@ class CargaInicialDashboardTest extends TestCase
             ->assertSee('Omitir');
     }
 
-    public function test_el_panel_lleva_la_marca_proyec_radar_y_los_logos_institucionales(): void
+    public function test_el_panel_lleva_la_marca_radarpro_y_los_logos_institucionales(): void
     {
         AjusteSistema::query()->create(['clave' => CargaInicial::CLAVE_COMPLETADA, 'valor' => '1']);
 
         $this->get('/admin')
             ->assertOk()
-            ->assertSee('Proyec Radar')
-            ->assertSee('images/proyec-radar-icono.png')
-            ->assertSee('images/proyec-radar-nombre.png')
+            ->assertSee('RadarPro')
+            ->assertSee('images/radarpro-icono.png')
+            ->assertSee('images/radarpro-nombre.png')
             ->assertSee('images/itsva-escudo.png')
             ->assertSee('images/tecnm-logo.png')
             ->assertSee('class="itsva-pie"', false);
@@ -82,6 +82,27 @@ class CargaInicialDashboardTest extends TestCase
         Http::assertSent(fn ($peticion) => str_ends_with($peticion->url(), '/carga-inicial')
             && $peticion['fuentes'] === [$this->comexus->id]
             && $peticion['noticias'] === false);
+    }
+
+    public function test_puede_elegir_solo_un_anio(): void
+    {
+        Livewire::test(Dashboard::class)
+            ->assertSet('cargaAnios', [2025, 2026])
+            ->set('cargaAnios', ['2025'])
+            ->call('iniciarCargaSeleccionada');
+
+        Http::assertSent(fn ($peticion) => str_ends_with($peticion->url(), '/carga-inicial')
+            && $peticion['anios'] === [2025]);
+    }
+
+    public function test_sin_anios_no_llama_al_extractor(): void
+    {
+        Livewire::test(Dashboard::class)
+            ->set('cargaAnios', [])
+            ->call('iniciarCargaSeleccionada')
+            ->assertNotified('Elige al menos un año');
+
+        Http::assertNotSent(fn ($peticion) => str_contains($peticion->url(), '/carga-inicial'));
     }
 
     public function test_sin_nada_marcado_no_llama_al_extractor(): void
@@ -106,6 +127,18 @@ class CargaInicialDashboardTest extends TestCase
     public function test_completada_no_se_muestra(): void
     {
         AjusteSistema::query()->create(['clave' => CargaInicial::CLAVE_COMPLETADA, 'valor' => '1']);
+
+        $this->get('/admin')->assertOk()->assertDontSee('Descarga inicial de convocatorias 2025 – 2026');
+    }
+
+    public function test_una_repeticion_en_curso_se_ve_en_el_dashboard_y_al_terminar_se_quita(): void
+    {
+        AjusteSistema::query()->create(['clave' => CargaInicial::CLAVE_COMPLETADA, 'valor' => '1']);
+        $enCurso = AjusteSistema::query()->create(['clave' => CargaInicial::CLAVE_EN_CURSO, 'valor' => now()->toIso8601String()]);
+
+        $this->get('/admin')->assertOk()->assertSee('Descarga inicial de convocatorias 2025 – 2026')->assertSee('En curso desde');
+
+        $enCurso->delete(); // el extractor borra la clave al terminar
 
         $this->get('/admin')->assertOk()->assertDontSee('Descarga inicial de convocatorias 2025 – 2026');
     }

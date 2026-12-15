@@ -1,4 +1,4 @@
-# Guía de instalación de Proyec Radar en un servidor
+# Guía de instalación de RadarPro en un servidor
 
 Plataforma de búsqueda de convocatorias del Instituto Tecnológico Superior
 de Valladolid. Esta guía instala todo en **un solo servidor Ubuntu 24.04**,
@@ -178,7 +178,7 @@ sudo -u radar nano .env
 Cambia estos valores en `web/.env`:
 
 ```ini
-APP_NAME="Proyec Radar"
+APP_NAME="RadarPro"
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://<tu-dominio>
@@ -296,7 +296,7 @@ Resultado: `.env`, `storage`, `bootstrap/cache` y todo el extractor quedan en `7
 Comprueba:
 
 ```bash
-sudo -u www-data cat /opt/proyec-radar/web/public/images/proyec-radar-icono.png > /dev/null && echo "Nginx lee public: OK"
+sudo -u www-data cat /opt/proyec-radar/web/public/images/radarpro-icono.png > /dev/null && echo "Nginx lee public: OK"
 sudo -u www-data cat /opt/proyec-radar/web/.env 2>/dev/null || echo "Nginx NO lee .env: OK"
 sudo -u www-data ls /opt/proyec-radar/web/storage 2>/dev/null || echo "Nginx NO entra a storage: OK"
 ```

@@ -27,6 +27,9 @@ class CargaInicial
 
     public const CLAVE_OMITIDA = 'carga_inicial_2025_2026_omitida';
 
+    /** Años que se pueden descargar (ANIOS_DISPONIBLES del extractor). */
+    public const ANIOS = [2025, 2026];
+
     /** Igual que HORAS_EN_CURSO_MAXIMAS del extractor. */
     private const HORAS_EN_CURSO_MAXIMAS = 8;
 
@@ -71,28 +74,61 @@ class CargaInicial
      * Pide al extractor que la lance en segundo plano.
      *
      * @param  list<int>  $fuentes
+     * @param  list<int>  $anios  2025, 2026 o los dos (vacío = los dos)
+     * @param  bool  $forzar  repetirla aunque ya se haya hecho
      */
-    public static function iniciar(array $fuentes, bool $noticias, User $usuario): Response
+    public static function iniciar(array $fuentes, bool $noticias, User $usuario, array $anios = self::ANIOS, bool $forzar = false): Response
     {
         self::autorizar($usuario);
 
         $validas = self::fuentesDisponibles()->pluck('id')->map(fn ($id) => (int) $id)->all();
         $fuentes = array_values(array_intersect(array_map('intval', $fuentes), $validas));
+        $anios = self::aniosValidos($anios);
 
+        // Siempre un objeto JSON: un cuerpo vacío viajaría como [] y FastAPI lo rechaza (422).
         $respuesta = Http::acceptJson()->timeout(5)->post(
-            rtrim((string) config('services.extractor.url', 'http://127.0.0.1:8001'), '/') . '/carga-inicial',
-            ['fuentes' => $fuentes, 'noticias' => $noticias],
+            rtrim((string) config('services.extractor.url', 'http://127.0.0.1:8001'), '/') . '/carga-inicial' . ($forzar ? '?forzar=true' : ''),
+            ['fuentes' => $fuentes, 'noticias' => $noticias, 'anios' => $anios],
         );
 
         if ($respuesta->status() === 202) {
             RegistroActividad::registrar(
                 'MOTOR',
-                'Inició la carga inicial 2025-2026 (' . count($fuentes) . ' fuente(s)' . ($noticias ? ' y noticias' : '') . ')',
+                'Inició la carga inicial ' . self::textoAnios($anios) . ' (' . count($fuentes) . ' fuente(s)' . ($noticias ? ' y noticias' : '') . ')',
                 usuarioId: $usuario->id,
             );
         }
 
         return $respuesta;
+    }
+
+    /**
+     * @param  array<int|string>  $anios
+     * @return list<int>
+     */
+    public static function aniosValidos(array $anios): array
+    {
+        $anios = array_values(array_intersect(self::ANIOS, array_map('intval', $anios)));
+
+        return $anios ?: self::ANIOS;
+    }
+
+    /** @param  list<int>  $anios  «2025 y 2026», «2026»… */
+    public static function textoAnios(array $anios): string
+    {
+        return implode(' y ', $anios);
+    }
+
+    /** Texto del error del motor; FastAPI manda detail como texto o, si valida el cuerpo, como lista. */
+    public static function mensajeError(Response $respuesta): string
+    {
+        $detalle = $respuesta->json('detail');
+
+        if (is_array($detalle)) {
+            $detalle = collect($detalle)->map(fn ($e) => is_array($e) ? ($e['msg'] ?? json_encode($e)) : (string) $e)->implode(' ');
+        }
+
+        return (string) ($detalle ?: 'HTTP ' . $respuesta->status());
     }
 
     /** El administrador decide no hacerla: la tarjeta desaparece. */

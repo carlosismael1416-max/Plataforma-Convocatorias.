@@ -18,6 +18,9 @@ trait GestionaCargaInicial
 
     public bool $cargaNoticias = true;
 
+    /** @var list<int|string> Años marcados (2025, 2026 o los dos). */
+    public array $cargaAnios = CargaInicial::ANIOS;
+
     public function mountGestionaCargaInicial(): void
     {
         // Todas marcadas de inicio; el administrador quita las que no quiera.
@@ -27,6 +30,13 @@ trait GestionaCargaInicial
     public function iniciarCargaSeleccionada(): void
     {
         $fuentes = array_map('intval', $this->cargaFuentes);
+        $anios = array_map('intval', $this->cargaAnios);
+
+        if ($anios === []) {
+            Notification::make()->title('Elige al menos un año')->body('Marca 2025, 2026 o los dos.')->warning()->send();
+
+            return;
+        }
 
         if ($fuentes === [] && ! $this->cargaNoticias) {
             Notification::make()->title('Elige qué descargar')->body('Marca al menos una fuente o las noticias.')->warning()->send();
@@ -41,7 +51,7 @@ trait GestionaCargaInicial
         }
 
         try {
-            $respuesta = CargaInicial::iniciar($fuentes, $this->cargaNoticias, auth()->user());
+            $respuesta = CargaInicial::iniciar($fuentes, $this->cargaNoticias, auth()->user(), $anios);
         } catch (\Illuminate\Http\Client\ConnectionException $error) {
             report($error);
             Notification::make()->title('Motor de extracción no disponible')->body('Verifica que la API del extractor esté en línea.')->danger()->send();
@@ -50,14 +60,14 @@ trait GestionaCargaInicial
         }
 
         if ($respuesta->status() !== 202) {
-            Notification::make()->title('No se pudo iniciar la carga')->body((string) ($respuesta->json('detail') ?: 'HTTP ' . $respuesta->status()))->warning()->send();
+            Notification::make()->title('No se pudo iniciar la carga')->body(CargaInicial::mensajeError($respuesta))->warning()->send();
 
             return;
         }
 
         Notification::make()
             ->title('Carga inicial en marcha')
-            ->body('Corre en segundo plano, una fuente a la vez. Recibirás una notificación al terminar.')
+            ->body('Descargando convocatorias de ' . CargaInicial::textoAnios(CargaInicial::aniosValidos($anios)) . '. Corre en segundo plano, una fuente a la vez. Recibirás una notificación al terminar.')
             ->success()
             ->send();
     }
@@ -80,7 +90,9 @@ trait GestionaCargaInicial
 
         return [
             'cargaInicial' => $estado + [
-                'mostrar' => ! $estado['completada'],
+                // Pendiente, o en curso aunque sea una repetición lanzada desde
+                // Motor de extracción; al terminar desaparece y solo queda allá.
+                'mostrar' => ! $estado['completada'] || $estado['en_curso'],
                 'fuentes' => $estado['completada'] ? collect() : CargaInicial::fuentesDisponibles(),
             ],
         ];

@@ -7,8 +7,8 @@
             <div>
                 <h2 class="ci-titulo">Descarga inicial de convocatorias 2025 – 2026</h2>
                 <p class="ci-texto">
-                    Opcional. Llena el historial con las convocatorias de 2025 y 2026 (vigentes y cerradas)
-                    de las fuentes que elijas. Corre en segundo plano, una fuente a la vez, y al terminar
+                    Opcional. Llena el historial con las convocatorias (vigentes y cerradas) de los años
+                    y las fuentes que elijas. Corre en segundo plano, una fuente a la vez, y al terminar
                     recibirás una notificación. Si la omites, el ciclo automático de cada 6 horas
                     seguirá trayendo solo lo nuevo.
                 </p>
@@ -23,7 +23,21 @@
             </p>
         @else
             <fieldset class="ci-fuentes">
-                <legend>Fuentes a descargar (solo convocatorias 2025 – 2026)</legend>
+                <legend>Años a descargar</legend>
+
+                @foreach (\App\Services\CargaInicial::ANIOS as $anio)
+                    <label class="ci-opcion">
+                        <input type="checkbox" wire:model="cargaAnios" value="{{ $anio }}">
+                        <span>
+                            <strong>Convocatorias {{ $anio }}</strong>
+                            <small>{{ $anio === max(\App\Services\CargaInicial::ANIOS) ? 'Año en curso' : 'Año anterior' }}</small>
+                        </span>
+                    </label>
+                @endforeach
+            </fieldset>
+
+            <fieldset class="ci-fuentes">
+                <legend>Fuentes a descargar</legend>
 
                 @forelse ($cargaInicial['fuentes'] as $fuente)
                     <label class="ci-opcion">
@@ -40,7 +54,7 @@
                 <label class="ci-opcion">
                     <input type="checkbox" wire:model="cargaNoticias">
                     <span>
-                        <strong>Noticias de Google (último año)</strong>
+                        <strong>Noticias de Google</strong>
                         <small>Busca convocatorias en portales que aún no son fuentes</small>
                     </span>
                 </label>

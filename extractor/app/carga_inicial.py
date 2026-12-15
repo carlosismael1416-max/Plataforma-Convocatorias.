@@ -23,6 +23,7 @@ desaparece. También se puede correr a mano:
     .venv/bin/python -m app.carga_inicial                    # todas las fuentes
     .venv/bin/python -m app.carga_inicial --fuentes 1,4,7    # solo esas
     .venv/bin/python -m app.carga_inicial --sin-noticias     # sin Google News
+    .venv/bin/python -m app.carga_inicial --anios 2026       # solo un año
     .venv/bin/python -m app.carga_inicial --forzar           # aunque ya se hizo
 
 Consumo: un solo proceso a la vez (el candado del ciclo impide que corra
@@ -65,8 +66,23 @@ SEGUNDOS_MAXIMOS = 6 * 3600
 ESPERA_CANDADO = 120
 INTENTOS_CANDADO = 15
 
-# Noticias de todo un año (el ciclo normal usa 60 días).
+# Años que se pueden pedir; por omisión, los dos.
+ANIOS_DISPONIBLES = (2025, 2026)
+
+# Noticias de todo un año (el ciclo normal usa 60 días); si se pide 2025
+# hacen falta dos años hacia atrás.
 VENTANA_GOOGLE_CARGA = "when:1y"
+VENTANA_GOOGLE_CON_2025 = "when:2y"
+
+
+def normalizar_anios(anios) -> list[int]:
+    """Años pedidos dentro de ANIOS_DISPONIBLES; vacío o None = todos."""
+    elegidos = sorted({int(a) for a in (anios or []) if int(a) in ANIOS_DISPONIBLES})
+    return elegidos or list(ANIOS_DISPONIBLES)
+
+
+def texto_anios(anios: list[int]) -> str:
+    return " y ".join(str(a) for a in anios)
 
 
 def conectar():
@@ -215,11 +231,18 @@ def ronda_en_proceso_aparte(
         return {"estado": "FALLIDO", "codigo": proceso.returncode}
 
 
-def ejecutar(forzar: bool = False, fuentes: list[int] | None = None, noticias: bool = True) -> dict:
+def ejecutar(
+    forzar: bool = False,
+    fuentes: list[int] | None = None,
+    noticias: bool = True,
+    anios: list[int] | None = None,
+) -> dict:
     """
     fuentes: ids de fuentes oficiales a leer (None = todas las activas).
     noticias: incluir la búsqueda en Google News y los dominios nuevos.
+    anios: años de convocatorias a traer (None = 2025 y 2026).
     """
+    anios = normalizar_anios(anios)
     from app.esquema import BaseDesactualizada, verificar_esquema
     from app.interruptor_motor import motor_activo
 
@@ -248,7 +271,7 @@ def ejecutar(forzar: bool = False, fuentes: list[int] | None = None, noticias: b
         guardar_ajuste(
             cursor,
             CLAVE_SELECCION,
-            json.dumps({"fuentes": fuentes, "noticias": noticias}),
+            json.dumps({"fuentes": fuentes, "noticias": noticias, "anios": anios}),
         )
         antes = conteos(cursor)
         alcance = (
@@ -258,8 +281,8 @@ def ejecutar(forzar: bool = False, fuentes: list[int] | None = None, noticias: b
         ) + (" y las noticias de Google" if noticias else "")
         notificar_administradores(
             cursor,
-            "Empezó la carga inicial de convocatorias 2025-2026",
-            f"El motor está buscando en {alcance} las convocatorias de 2025 y 2026, "
+            f"Empezó la carga inicial de convocatorias {texto_anios(anios)}",
+            f"El motor está buscando en {alcance} las convocatorias de {texto_anios(anios)}, "
             f"vigentes y cerradas. Puede tardar un buen rato. Hoy hay {antes['vigentes']} vigentes "
             f"y {antes['historial']} en el historial; te avisaremos al terminar.",
         )
@@ -274,7 +297,13 @@ def ejecutar(forzar: bool = False, fuentes: list[int] | None = None, noticias: b
         )
         conexion.commit()
 
-    os.environ["VENTANA_GOOGLE"] = VENTANA_GOOGLE_CARGA
+    # Las rondas corren como procesos aparte y heredan estos límites.
+    os.environ["VENTANA_GOOGLE"] = VENTANA_GOOGLE_CON_2025 if 2025 in anios else VENTANA_GOOGLE_CARGA
+    os.environ["ANIO_MINIMO_CONVOCATORIAS"] = str(min(anios))
+    if max(anios) < max(ANIOS_DISPONIBLES):
+        os.environ["ANIO_MAXIMO_CONVOCATORIAS"] = str(max(anios))
+    else:
+        os.environ.pop("ANIO_MAXIMO_CONVOCATORIAS", None)
     inicio = time.monotonic()
     rondas = []
     detenida = None
@@ -338,7 +367,7 @@ def ejecutar(forzar: bool = False, fuentes: list[int] | None = None, noticias: b
             guardar_ajuste(cursor, CLAVE_COMPLETADA, "1")
             notificar_administradores(
                 cursor,
-                "Terminó la carga inicial de convocatorias 2025-2026",
+                f"Terminó la carga inicial de convocatorias {texto_anios(anios)}",
                 f"En {minutos} min y {len(rondas)} rondas se registraron "
                 f"{despues['total'] - antes['total']} convocatorias nuevas. Ahora hay "
                 f"{despues['vigentes']} vigentes y {despues['historial']} en el historial"
@@ -360,13 +389,16 @@ def main() -> None:
     parser.add_argument("--forzar", action="store_true", help="Repetirla aunque ya se haya hecho.")
     parser.add_argument("--fuentes", default=None, help="Ids de fuentes separados por coma (por omisión, todas).")
     parser.add_argument("--sin-noticias", action="store_true", help="No buscar en Google News.")
+    parser.add_argument("--anios", default=None, help="Años separados por coma: 2025, 2026 o ambos (por omisión).")
     args = parser.parse_args()
 
     fuentes = None
     if args.fuentes is not None:
         fuentes = sorted({int(x) for x in args.fuentes.split(",") if x.strip()})
 
-    resultado = ejecutar(forzar=args.forzar, fuentes=fuentes, noticias=not args.sin_noticias)
+    anios = [int(x) for x in args.anios.split(",") if x.strip()] if args.anios else None
+
+    resultado = ejecutar(forzar=args.forzar, fuentes=fuentes, noticias=not args.sin_noticias, anios=anios)
     sys.exit(0 if resultado["estado"] in ("COMPLETADA", "YA_COMPLETADA", "EN_CURSO", "MOTOR_APAGADO") else 1)
 
 
