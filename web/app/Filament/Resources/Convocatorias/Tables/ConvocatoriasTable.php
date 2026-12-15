@@ -254,6 +254,15 @@ class ConvocatoriasTable
                     ->visible(fn (Convocatoria $record): bool => in_array($record->estado, \App\Services\RevisionConvocatoria::REVISABLES, true))
                     ->url(fn (Convocatoria $record): string => \App\Filament\Admin\Pages\RevisarConvocatoria::getUrl(['record' => $record->id])),
 
+                \Filament\Actions\Action::make('sitio_oficial')
+                    ->label('Sitio oficial')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->iconButton()
+                    ->color('gray')
+                    ->tooltip('Abrir la página oficial en otra pestaña')
+                    ->url(fn (Convocatoria $record): ?string => $record->url_original ?: null, shouldOpenInNewTab: true)
+                    ->visible(fn (Convocatoria $record): bool => filled($record->url_original)),
+
                 EditAction::make()
                     ->label('Editar')
                     ->iconButton()

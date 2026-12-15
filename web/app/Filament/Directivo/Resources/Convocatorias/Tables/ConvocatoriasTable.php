@@ -87,10 +87,21 @@ class ConvocatoriasTable
             ->emptyStateIcon('heroicon-o-document-plus')
             ->emptyStateHeading('Todavía no has registrado convocatorias')
             ->emptyStateDescription('Aquí aparecen las convocatorias que subes. Usa «Subir convocatoria» para registrar una con su enlace, un PDF o a mano.')
+            ->recordUrl(fn (Convocatoria $record): string => ConvocatoriaResource::getUrl('view', ['record' => $record]))
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->label('Ver detalle'),
+
+                \Filament\Actions\Action::make('sitio_oficial')
+                    ->label('Sitio oficial')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->color('gray')
+                    ->tooltip('Abre la página oficial de la convocatoria en otra pestaña')
+                    ->url(fn (Convocatoria $record): ?string => $record->url_original ?: null, shouldOpenInNewTab: true)
+                    ->visible(fn (Convocatoria $record): bool => filled($record->url_original)),
 
                 EditAction::make()
+                    ->label('Editar')
                     ->visible(
                         fn (Convocatoria $record): bool =>
                             ConvocatoriaResource::canEdit($record)

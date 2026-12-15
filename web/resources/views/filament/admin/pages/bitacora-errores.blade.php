@@ -28,6 +28,9 @@
     .bit-filtros input { flex: 1 1 280px; }
     .bit-grupo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 16px; border-top: 1px solid #DDE3EE; border-left: 4px solid #1B365D; background: #F4F7FA; color: #1B365D; font-size: 13px; font-weight: 800; }
     .bit-grupo:first-child { border-top: 0; }
+    .bit-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .bit-accion { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 1px solid #DDE3EE; border-radius: 8px; background: #fff; color: #1B365D; font-size: 12px; font-weight: 700; text-decoration: none; }
+    .bit-accion:hover { border-color: #2563EB; color: #2563EB; }
     .bit-grupo span { color: #64748B; font-size: 12px; font-weight: 700; }
     .bit-limpiar { border: 0; background: transparent; color: #047857; font-size: 13px; font-weight: 700; cursor: pointer; }
     .bit-contexto { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: #EFF6FF; color: #1E3A8A; font-size: 13px; }
@@ -148,6 +151,12 @@
                             {{ $error->fuente?->nombre }}{{ $error->fuente && $error->url ? ' · ' : '' }}{{ $error->url }}
                         </div>
                     @endif
+                    <div class="bit-acciones">
+                        <a href="{{ $url }}" class="bit-accion">Ver detalle</a>
+                        @if (filled($error->url) && str_starts_with((string) $error->url, 'http'))
+                            <a href="{{ $error->url }}" target="_blank" rel="noopener noreferrer" class="bit-accion" title="Abrir en otra pestaña la página que falló">Abrir enlace ↗</a>
+                        @endif
+                    </div>
                 </div>
                 <div class="bit-fecha" title="{{ $error->updated_at?->format('d/m/Y H:i') }}">
                     {{ ($error->updated_at ?? $error->created_at)?->locale('es')->diffForHumans() }}

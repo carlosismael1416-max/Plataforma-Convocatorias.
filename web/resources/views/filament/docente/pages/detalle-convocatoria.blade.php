@@ -1171,25 +1171,21 @@
                                 </div>
 
                                 <div class="item-sub">
-                                    {{ $archivo->tipo_archivo
-                                        ?? 'Archivo adjunto' }}
+                                    {{ $archivo->tipoTexto() }}@if ($archivo->sitio()) · {{ $archivo->sitio() }}@endif
                                 </div>
 
                             </div>
 
-                            @if (
-                                $archivo->url_archivo
-                                ?? false
-                            )
+                            @if ($archivo->enlace())
 
                                 <a
-                                    href="{{ $archivo
-                                        ->url_archivo }}"
+                                    href="{{ $archivo->enlace() }}"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     class="archivo-link"
+                                    title="Se abre en otra pestaña"
                                 >
-                                    Abrir ↗
+                                    {{ $archivo->textoBoton() }} ↗
                                 </a>
 
                             @endif

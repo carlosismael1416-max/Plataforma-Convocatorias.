@@ -131,6 +131,14 @@ class FuentesTable
             )
 
             ->recordActions([
+                \Filament\Actions\Action::make('visitar')
+                    ->label('Visitar fuente')
+                    ->icon('heroicon-o-globe-alt')
+                    ->iconButton()
+                    ->color('gray')
+                    ->tooltip('Abrir el portal oficial en otra pestaña')
+                    ->url(fn (Fuente $record): ?string => $record->url_base ?: null, shouldOpenInNewTab: true)
+                    ->visible(fn (Fuente $record): bool => filled($record->url_base)),
                 EditAction::make()->label('Editar')->iconButton()->tooltip('Editar'),
             ])
 
