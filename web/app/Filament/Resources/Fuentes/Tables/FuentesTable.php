@@ -6,10 +6,30 @@ use App\Models\Fuente;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class FuentesTable
 {
+    /**
+     * Estado visible: Activa, Inactiva u Omitida (activa pero requiere
+     * JavaScript). Ya viene en orden alfabético.
+     */
+    private const ESTADO_SQL = "CASE WHEN NOT fuentes.activa THEN 'Inactiva' WHEN fuentes.requiere_javascript THEN 'Omitida' ELSE 'Activa' END";
+
+    public const TIPOS = ['WEB' => 'Página web', 'API' => 'API', 'RSS' => 'RSS', 'OTRO' => 'Otro'];
+
+    private static function estado(Fuente $record): string
+    {
+        return ! $record->activa ? 'Inactiva' : ($record->requiere_javascript ? 'Omitida' : 'Activa');
+    }
+
+    private static function ordenEstado(): \Closure
+    {
+        return fn (Builder $query, string $direction): Builder => $query->orderByRaw(self::ESTADO_SQL . ' ' . ($direction === 'desc' ? 'desc' : 'asc'));
+    }
+
     public static function configure(
         Table $table
     ): Table {
@@ -30,9 +50,8 @@ class FuentesTable
                 TextColumn::make('activa')
                     ->label('Estado')
                     ->badge()
-                    ->formatStateUsing(fn ($state, Fuente $record): string => ! $state
-                        ? 'Inactiva'
-                        : ($record->requiere_javascript ? 'Omitida' : 'Activa'))
+                    ->formatStateUsing(fn ($state, Fuente $record): string => self::estado($record))
+                    ->sortable(query: self::ordenEstado())
                     ->color(fn ($state, Fuente $record): string => ! $state ? 'gray' : ($record->requiere_javascript ? 'warning' : 'success'))
                     ->description(fn (Fuente $record): ?string => $record->requiere_javascript
                         ? 'Requiere JavaScript: el ciclo no la consulta'
@@ -51,7 +70,8 @@ class FuentesTable
                         (int) $state % 1440 === 0 => 'Cada ' . ((int) $state / 1440 === 1 ? 'día' : ((int) $state / 1440) . ' días'),
                         (int) $state % 60 === 0 => 'Cada ' . ((int) $state / 60) . ' h',
                         default => 'Cada ' . $state . ' min',
-                    }),
+                    })
+                    ->sortable(),
 
                 TextColumn::make('ultima_ejecucion')
                     ->label('Última consulta')
@@ -76,20 +96,26 @@ class FuentesTable
                     ->label(
                         'Tipo de fuente'
                     )
-                    ->options([
-                        'WEB' =>
-                            'Página web',
-
-                        'API' =>
-                            'API',
-
-                        'RSS' =>
-                            'RSS',
-
-                        'OTRO' =>
-                            'Otro',
-                    ]),
+                    ->options(self::TIPOS),
             ])
+
+            ->groups([
+                Group::make('activa')
+                    ->label('Estado')
+                    ->collapsible()
+                    ->getKeyFromRecordUsing(fn (Fuente $record): string => self::estado($record))
+                    ->getTitleFromRecordUsing(fn (Fuente $record): string => self::estado($record))
+                    ->orderQueryUsing(self::ordenEstado())
+                    ->scopeQueryByKeyUsing(fn (Builder $query, ?string $key): Builder => $query->whereRaw(self::ESTADO_SQL . ' = ?', [$key])),
+                Group::make('tipo_fuente')
+                    ->label('Tipo de fuente')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (Fuente $record): string => self::TIPOS[$record->tipo_fuente] ?? (string) $record->tipo_fuente),
+            ])
+
+            ->emptyStateIcon('heroicon-o-globe-alt')
+            ->emptyStateHeading('No hay fuentes con esos filtros')
+            ->emptyStateDescription('Las fuentes son los portales oficiales que el motor revisa. Quita los filtros o agrega una con «Nueva fuente».')
 
             ->recordUrl(
                 fn (
@@ -105,6 +131,14 @@ class FuentesTable
             )
 
             ->recordActions([
+                \Filament\Actions\Action::make('visitar')
+                    ->label('Visitar fuente')
+                    ->icon('heroicon-o-globe-alt')
+                    ->iconButton()
+                    ->color('gray')
+                    ->tooltip('Abrir el portal oficial en otra pestaña')
+                    ->url(fn (Fuente $record): ?string => $record->url_base ?: null, shouldOpenInNewTab: true)
+                    ->visible(fn (Fuente $record): bool => filled($record->url_base)),
                 EditAction::make()->label('Editar')->iconButton()->tooltip('Editar'),
             ])
 

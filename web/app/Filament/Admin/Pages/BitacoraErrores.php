@@ -46,6 +46,15 @@ class BitacoraErrores extends Page
     #[Url(as: 'ejecucion', except: null)]
     public ?int $ejecucion = null;
 
+    /** Separar la lista por origen (Motor, API, Web) o por estado; '' = sin agrupar. */
+    #[Url(as: 'agrupar', except: '')]
+    public string $agrupar = '';
+
+    /** Origen de cada incidencia, igual que infoTipo(): API, WEB o, si no, el motor. */
+    private const ORIGEN_SQL = "CASE WHEN tipo_error = 'API' THEN 'api' WHEN tipo_error = 'WEB' THEN 'web' ELSE 'motor' END";
+
+    private const ESTADO_SQL = "CASE WHEN resuelto THEN 'resuelto' ELSE 'pendiente' END";
+
     public static function canAccess(): bool
     {
         $usuario = auth()->user();
@@ -74,6 +83,15 @@ class BitacoraErrores extends Page
 
     public function updatedFuente(): void
     {
+        $this->resetPage();
+    }
+
+    public function updatedAgrupar(): void
+    {
+        if (! in_array($this->agrupar, ['', 'origen', 'estado'], true)) {
+            $this->agrupar = '';
+        }
+
         $this->resetPage();
     }
 
@@ -160,7 +178,26 @@ class BitacoraErrores extends Page
             $query->where('ejecucion_scraping_id', $this->ejecucion);
         }
 
+        // Al agrupar, primero se ordena por el grupo (en orden alfabético:
+        // API, Motor, Web / Pendientes, Resueltas) y se cuenta cada uno.
+        $grupoSql = match ($this->agrupar) {
+            'origen' => self::ORIGEN_SQL,
+            'estado' => self::ESTADO_SQL,
+            default => null,
+        };
+        $conteoGrupos = $grupoSql === null ? [] : (clone $query)
+            ->reorder()
+            ->selectRaw("{$grupoSql} as grupo, count(*) as total")
+            ->groupByRaw($grupoSql)
+            ->pluck('total', 'grupo')
+            ->all();
+
+        if ($grupoSql !== null) {
+            $query->orderByRaw($grupoSql)->selectRaw("bitacora_errores.*, {$grupoSql} as grupo");
+        }
+
         return [
+            'conteoGrupos' => $conteoGrupos,
             'tarjetas' => [
                 ['pendiente', 'Pendientes', $base()->where('resuelto', false)->count(), 'Sin resolver', 'alerta', 'red'],
                 ['hoy', 'Hoy', $base()->where('updated_at', '>=', today())->count(), 'Ocurridas o repetidas hoy', 'reloj', 'yellow'],

@@ -475,14 +475,16 @@
                         </button>
                     @else
                         <button type="button" wire:click="guardarEnMis({{ $convocatoria->id }})"
-                            wire:loading.attr="disabled" class="detalle-btn detalle-btn-primary">
+                            wire:loading.attr="disabled" class="detalle-btn detalle-btn-primary"
+                            title="La agrega a tu lista para darle seguimiento y recibir avisos si cambia">
                             + Guardar en Mis convocatorias
                         </button>
                     @endif
 
                     <button type="button" wire:click="alternarFavorita({{ $convocatoria->id }})"
                         wire:loading.attr="disabled" class="detalle-btn {{ $favorita ? 'detalle-btn-fav' : 'detalle-btn-secondary' }}"
-                        aria-pressed="{{ $favorita ? 'true' : 'false' }}">
+                        aria-pressed="{{ $favorita ? 'true' : 'false' }}"
+                        title="{{ $favorita ? 'Quitar de favoritas' : 'Marcar como favorita para encontrarla rápido en Mis convocatorias' }}">
                         {{ $favorita ? '★ Favorita · Quitar' : '☆ Marcar favorita' }}
                     </button>
 
@@ -1169,25 +1171,21 @@
                                 </div>
 
                                 <div class="item-sub">
-                                    {{ $archivo->tipo_archivo
-                                        ?? 'Archivo adjunto' }}
+                                    {{ $archivo->tipoTexto() }}@if ($archivo->sitio()) · {{ $archivo->sitio() }}@endif
                                 </div>
 
                             </div>
 
-                            @if (
-                                $archivo->url_archivo
-                                ?? false
-                            )
+                            @if ($archivo->enlace())
 
                                 <a
-                                    href="{{ $archivo
-                                        ->url_archivo }}"
+                                    href="{{ $archivo->enlace() }}"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     class="archivo-link"
+                                    title="Se abre en otra pestaña"
                                 >
-                                    Abrir ↗
+                                    {{ $archivo->textoBoton() }} ↗
                                 </a>
 
                             @endif

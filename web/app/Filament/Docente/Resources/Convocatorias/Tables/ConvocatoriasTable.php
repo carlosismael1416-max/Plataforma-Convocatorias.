@@ -2,6 +2,7 @@
 
 namespace App\Filament\Docente\Resources\Convocatorias\Tables;
 
+use App\Filament\Concerns\OrdenPorEtiqueta;
 use App\Filament\Docente\Resources\Convocatorias\ConvocatoriaResource;
 use App\Models\Convocatoria;
 use Filament\Actions\EditAction;
@@ -24,7 +25,8 @@ class ConvocatoriasTable
 
                 TextColumn::make('categoria.nombre')
                     ->label('Categoría')
-                    ->placeholder('Sin categoría'),
+                    ->placeholder('Sin categoría')
+                    ->sortable(),
 
                 TextColumn::make('fecha_cierre')
                     ->label('Fecha de cierre')
@@ -48,6 +50,14 @@ class ConvocatoriasTable
                             default => $state,
                         }
                     )
+                    ->sortable(query: OrdenPorEtiqueta::de('estado', [
+                        'PENDIENTE_REVISION' => 'Pendiente de revisión',
+                        'REQUIERE_CORRECCIONES' => 'Requiere correcciones',
+                        'PUBLICADA' => 'Publicada',
+                        'BORRADOR' => 'Borrador',
+                        'ACTIVA' => 'Activa',
+                        'CERRADA' => 'Cerrada',
+                    ]))
                     ->color(
                         fn (string $state): string => match ($state) {
                             'PUBLICADA', 'ACTIVA' => 'success',
@@ -74,10 +84,24 @@ class ConvocatoriasTable
                     ]),
             ])
             ->defaultSort('created_at', 'desc')
+            ->emptyStateIcon('heroicon-o-document-plus')
+            ->emptyStateHeading('Todavía no has registrado convocatorias')
+            ->emptyStateDescription('Aquí aparecen las convocatorias que subes. Usa «Subir convocatoria» para registrar una con su enlace, un PDF o a mano.')
+            ->recordUrl(fn (Convocatoria $record): string => ConvocatoriaResource::getUrl('view', ['record' => $record]))
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->label('Ver detalle'),
+
+                \Filament\Actions\Action::make('sitio_oficial')
+                    ->label('Sitio oficial')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->color('gray')
+                    ->tooltip('Abre la página oficial de la convocatoria en otra pestaña')
+                    ->url(fn (Convocatoria $record): ?string => $record->url_original ?: null, shouldOpenInNewTab: true)
+                    ->visible(fn (Convocatoria $record): bool => filled($record->url_original)),
 
                 EditAction::make()
+                    ->label('Editar')
                     ->visible(
                         fn (Convocatoria $record): bool =>
                             ConvocatoriaResource::canEdit($record)

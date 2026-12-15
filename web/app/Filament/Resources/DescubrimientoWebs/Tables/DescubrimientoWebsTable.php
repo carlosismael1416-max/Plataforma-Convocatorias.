@@ -4,8 +4,10 @@ namespace App\Filament\Resources\DescubrimientoWebs\Tables;
 
 use App\Filament\Resources\Convocatorias\ConvocatoriaResource;
 use App\Filament\Resources\DescubrimientoWebs\DescubrimientoWebResource;
+use App\Filament\Concerns\OrdenPorEtiqueta;
 use App\Models\DescubrimientoWeb;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 
 /**
@@ -52,12 +54,14 @@ class DescubrimientoWebsTable
                     ->limit(90)
                     ->wrap()
                     ->tooltip(fn (DescubrimientoWeb $record): ?string => $record->url_original)
+                    ->sortable()
                     ->grow(),
 
                 TextColumn::make('estado')
                     ->label('Estado')
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => self::ESTADOS[$state] ?? (string) $state)
+                    ->sortable(query: OrdenPorEtiqueta::de('estado', self::ESTADOS))
                     ->color(fn (?string $state): string => match ($state) {
                         'PROCESADO', 'APROBADO' => 'success',
                         'NUEVO', 'REVISION', 'REVISION_FINAL', 'EN_PROCESO', 'ERROR_TEMPORAL' => 'warning',
@@ -113,6 +117,35 @@ class DescubrimientoWebsTable
                 $oculta(TextColumn::make('procesado_en')->dateTime()->sortable()),
                 $oculta(TextColumn::make('created_at')->dateTime()->sortable()),
             ])
-            ->recordActions([]);
+            ->groups([
+                Group::make('estado')
+                    ->label('Estado')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (DescubrimientoWeb $record): string => self::ESTADOS[$record->estado] ?? (string) $record->estado)
+                    ->orderQueryUsing(OrdenPorEtiqueta::de('estado', self::ESTADOS)),
+                Group::make('dominio')
+                    ->label('Sitio')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (DescubrimientoWeb $record): string => $record->dominio ?: 'Sin dominio'),
+            ])
+            ->emptyStateIcon('heroicon-o-magnifying-glass-circle')
+            ->emptyStateHeading('Todavía no hay descubrimientos')
+            ->emptyStateDescription('Aparecen cuando el motor encuentra enlaces candidatos en noticias, mapas de sitio o portales. Si acabas de instalar la plataforma, espera al siguiente ciclo o lanza la descarga inicial.')
+            ->recordActions([
+                \Filament\Actions\Action::make('abrir_enlace')
+                    ->label('Abrir enlace')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->iconButton()
+                    ->color('gray')
+                    ->tooltip('Abrir la página encontrada en otra pestaña')
+                    ->url(fn (DescubrimientoWeb $record): ?string => $record->url_original ?: null, shouldOpenInNewTab: true)
+                    ->visible(fn (DescubrimientoWeb $record): bool => filled($record->url_original)),
+                \Filament\Actions\Action::make('ver')
+                    ->label('Ver detalle')
+                    ->icon('heroicon-o-eye')
+                    ->iconButton()
+                    ->tooltip('Ver la evaluación y el estado del descubrimiento')
+                    ->url(fn (DescubrimientoWeb $record): string => DescubrimientoWebResource::getUrl('view', ['record' => $record])),
+            ]);
     }
 }

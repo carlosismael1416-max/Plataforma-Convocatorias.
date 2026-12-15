@@ -142,7 +142,7 @@
                     @if ($panel !== 'admin')
                         <a class="imp-btn imp-btn-azul" href="{{ route('filament.' . $panel . '.pages.detalle-convocatoria', ['record' => $existente['id']]) }}">Ver convocatoria</a>
                     @endif
-                    <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis">Subir otra</button>
+                    <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis" title="Descarta el análisis; la convocatoria no se registra">Subir otra</button>
                 </div>
             </section>
         @elseif ($validacion['publicable'] ?? false)
@@ -151,7 +151,7 @@
                 <h4>✅ Cumple los criterios <span class="imp-puntaje">{{ $validacion['score'] }}/{{ $validacion['umbral'] }}</span></h4>
                 <div style="font-size: 13px">Revisa los datos que llenamos abajo y pulsa «Publicar convocatoria».</div>
                 <div class="imp-acciones">
-                    <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis">No publicar</button>
+                    <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis" title="Descarta el análisis; la convocatoria no se registra">No publicar</button>
                 </div>
             </section>
         @else
@@ -173,23 +173,23 @@
                     @if ($pagina->publicarIgual)
                         <div class="imp-confirmado">Se guardará en el historial. Revisa los datos (puedes agregar una nota en la descripción) y pulsa «Publicar convocatoria».</div>
                         <div class="imp-acciones">
-                            <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis">No guardar</button>
+                            <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis" title="Descarta el análisis; la convocatoria no se registra">No guardar</button>
                         </div>
                     @else
                         <div class="imp-acciones">
-                            <button type="button" class="imp-btn imp-btn-ambar" wire:click="publicarDeTodasManeras">Guardar en el historial</button>
-                            <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis">No guardar</button>
+                            <button type="button" class="imp-btn imp-btn-ambar" wire:click="publicarDeTodasManeras" title="Publica la convocatoria aunque no cumpla los criterios automáticos; antes podrás revisar los datos">Guardar en el historial</button>
+                            <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis" title="Descarta el análisis; la convocatoria no se registra">No guardar</button>
                         </div>
                     @endif
                 @elseif ($pagina->publicarIgual)
                     <div class="imp-confirmado">Marcada para publicar de todas maneras. Revisa los datos y pulsa «Publicar convocatoria».</div>
                     <div class="imp-acciones">
-                        <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis">No publicar</button>
+                        <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis" title="Descarta el análisis; la convocatoria no se registra">No publicar</button>
                     </div>
                 @else
                     <div class="imp-acciones">
-                        <button type="button" class="imp-btn imp-btn-ambar" wire:click="publicarDeTodasManeras">Publicar de todas maneras</button>
-                        <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis">No publicar</button>
+                        <button type="button" class="imp-btn imp-btn-ambar" wire:click="publicarDeTodasManeras" title="Publica la convocatoria aunque no cumpla los criterios automáticos; antes podrás revisar los datos">Publicar de todas maneras</button>
+                        <button type="button" class="imp-btn imp-btn-gris" wire:click="descartarAnalisis" title="Descarta el análisis; la convocatoria no se registra">No publicar</button>
                     </div>
                 @endif
             </section>

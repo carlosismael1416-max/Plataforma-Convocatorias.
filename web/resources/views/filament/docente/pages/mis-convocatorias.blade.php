@@ -868,6 +868,18 @@
                                     : 'Generar propuesta' }}
                             </button>
 
+                            @if (filled($convocatoria->url_original))
+                                <a
+                                    href="{{ $convocatoria->url_original }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="action-button secondary-button"
+                                    title="Abre la página oficial de la convocatoria en otra pestaña"
+                                >
+                                    Sitio oficial ↗
+                                </a>
+                            @endif
+
                         @else
 
                             <button

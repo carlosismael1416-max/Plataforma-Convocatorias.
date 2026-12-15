@@ -2,18 +2,45 @@
 
 namespace App\Filament\Resources\Convocatorias\Tables;
 
+use App\Filament\Concerns\OrdenPorEtiqueta;
 use App\Filament\Resources\Convocatorias\ConvocatoriaResource;
 use App\Models\Convocatoria;
 use Illuminate\Database\Eloquent\Builder;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Columns\Summarizers\Count;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 
 class ConvocatoriasTable
 {
+    /** Texto de cada estado, tal como se lee en la tabla. */
+    public const ESTADOS = [
+        'PENDIENTE_REVISION' => 'No publicada',
+        'PUBLICADA' => 'Publicada',
+        'ACTIVA' => 'Activa',
+        'CERRADA' => 'Cerrada',
+        'DESCARTADA' => 'Descartada',
+        'ARCHIVADA' => 'Archivada',
+        'BORRADOR' => 'Borrador',
+        'REQUIERE_CORRECCIONES' => 'Requiere correcciones',
+    ];
+
+    public const ORIGENES = [
+        'SCRAPING' => 'Motor',
+        'MANUAL' => 'Subida a mano',
+        'PROGRAMA' => 'Programa anual',
+    ];
+
+    /** Texto de cada tipo, sin el emoji (para ordenar y para los grupos). */
+    public static function tipos(): array
+    {
+        return collect(Convocatoria::TIPOS)->map(fn (array $t): string => $t[0])->all() + ['NO_APLICA' => 'No aplica'];
+    }
+
     /** Publicada cuya fecha de cierre ya pasó (el ciclo la cerrará). */
     private static function vencida(Convocatoria $record): bool
     {
@@ -61,6 +88,7 @@ class ConvocatoriasTable
                     })
                     ->default('FINANCIAMIENTO')
                     ->description(fn (Convocatoria $record): ?string => ($a = $record->etiquetasDirigidoA()) ? implode(' · ', $a) : null)
+                    ->sortable(query: OrdenPorEtiqueta::de('tipo', self::tipos(), 'FINANCIAMIENTO'))
                     ->toggleable(),
 
                 TextColumn::make('estado')
@@ -68,17 +96,7 @@ class ConvocatoriasTable
                     ->badge()
                     ->formatStateUsing(fn (string $state, Convocatoria $record): string => self::vencida($record)
                         ? 'Vencida'
-                        : match ($state) {
-                            'PENDIENTE_REVISION' => 'No publicada',
-                            'PUBLICADA' => 'Publicada',
-                            'ACTIVA' => 'Activa',
-                            'CERRADA' => 'Cerrada',
-                            'DESCARTADA' => 'Descartada',
-                            'ARCHIVADA' => 'Archivada',
-                            'BORRADOR' => 'Borrador',
-                            'REQUIERE_CORRECCIONES' => 'Requiere correcciones',
-                            default => $state,
-                        })
+                        : (self::ESTADOS[$state] ?? $state))
                     ->color(fn (string $state, Convocatoria $record): string => self::vencida($record)
                         ? 'gray'
                         : match ($state) {
@@ -87,7 +105,12 @@ class ConvocatoriasTable
                             'REQUIERE_CORRECCIONES', 'DESCARTADA' => 'danger',
                             default => 'gray',
                         })
-                    ->description(fn (Convocatoria $record): string => match ($record->origen) { 'MANUAL' => '✍ Subida a mano', 'PROGRAMA' => '📅 Programa anual', default => '🤖 Motor' }),
+                    ->description(fn (Convocatoria $record): string => match ($record->origen) { 'MANUAL' => '✍ Subida a mano', 'PROGRAMA' => '📅 Programa anual', default => '🤖 Motor' })
+                    ->sortable(query: OrdenPorEtiqueta::de('estado', self::ESTADOS))
+                    // Solo al agrupar: cuántas convocatorias hay en cada grupo.
+                    ->summarize(Count::make()
+                        ->label('Convocatorias')
+                        ->visible(fn ($livewire): bool => filled($livewire->getTableGrouping()))),
 
                 TextColumn::make('fecha_cierre')
                     ->label('Cierre')
@@ -105,12 +128,14 @@ class ConvocatoriasTable
                     ->label('Categoría')
                     ->placeholder('Sin categoría')
                     ->badge()
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('fuente.nombre')
                     ->label('Fuente')
                     ->placeholder('Registro manual')
                     ->limit(30)
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('fecha_extraccion')
@@ -130,31 +155,7 @@ class ConvocatoriasTable
 
                 SelectFilter::make('estado')
                     ->label('Estado')
-                    ->options([
-                        'BORRADOR' =>
-                            'Borrador',
-
-                        'PENDIENTE_REVISION' =>
-                            'Pendiente de revisión',
-
-                        'REQUIERE_CORRECCIONES' =>
-                            'Requiere correcciones',
-
-                        'PUBLICADA' =>
-                            'Publicada',
-
-                        'ACTIVA' =>
-                            'Activa',
-
-                        'CERRADA' =>
-                            'Cerrada',
-
-                        'DESCARTADA' =>
-                            'Descartada',
-
-                        'ARCHIVADA' =>
-                            'Archivada',
-                    ]),
+                    ->options(collect(self::ESTADOS)->sort()->all()),
 
                 SelectFilter::make(
                     'categoria'
@@ -193,14 +194,43 @@ class ConvocatoriasTable
                     'origen'
                 )
                     ->label('Origen')
-                    ->options([
-                        'SCRAPING' =>
-                            'Bot / Scraping',
-
-                        'MANUAL' =>
-                            'Carga manual',
-                    ]),
+                    ->options(self::ORIGENES),
             ])
+
+            // Separar la tabla por tipo, estado, categoría u origen
+            // (botón «Agrupar» junto a los filtros; cada grupo se puede plegar).
+            ->groups([
+                Group::make('tipo')
+                    ->label('Tipo')
+                    ->collapsible()
+                    ->getKeyFromRecordUsing(fn (Convocatoria $record): string => $record->tipo ?? 'FINANCIAMIENTO')
+                    ->getTitleFromRecordUsing(fn (Convocatoria $record): string => self::tipos()[$record->tipo ?? 'FINANCIAMIENTO'] ?? (string) $record->tipo)
+                    ->orderQueryUsing(OrdenPorEtiqueta::de('tipo', self::tipos(), 'FINANCIAMIENTO'))
+                    ->scopeQueryByKeyUsing(fn (Builder $query, ?string $key): Builder => $key === 'FINANCIAMIENTO'
+                        ? $query->deTipo('FINANCIAMIENTO')
+                        : $query->where('tipo', $key)),
+
+                Group::make('estado')
+                    ->label('Estado')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (Convocatoria $record): string => self::ESTADOS[$record->estado] ?? $record->estado)
+                    ->orderQueryUsing(OrdenPorEtiqueta::de('estado', self::ESTADOS)),
+
+                Group::make('categoria.nombre')
+                    ->label('Categoría')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (Convocatoria $record): string => $record->categoria?->nombre ?? 'Sin categoría'),
+
+                Group::make('origen')
+                    ->label('Origen')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn (Convocatoria $record): string => self::ORIGENES[$record->origen] ?? 'Motor')
+                    ->orderQueryUsing(OrdenPorEtiqueta::de('origen', self::ORIGENES, 'SCRAPING')),
+            ])
+
+            ->emptyStateIcon('heroicon-o-magnifying-glass')
+            ->emptyStateHeading('No hay convocatorias que mostrar')
+            ->emptyStateDescription('Prueba con otra pestaña o quita los filtros. También puedes registrar una convocatoria a mano.')
 
             ->defaultSort(
                 'created_at',
@@ -223,6 +253,15 @@ class ConvocatoriasTable
                     ->color('warning')
                     ->visible(fn (Convocatoria $record): bool => in_array($record->estado, \App\Services\RevisionConvocatoria::REVISABLES, true))
                     ->url(fn (Convocatoria $record): string => \App\Filament\Admin\Pages\RevisarConvocatoria::getUrl(['record' => $record->id])),
+
+                \Filament\Actions\Action::make('sitio_oficial')
+                    ->label('Sitio oficial')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->iconButton()
+                    ->color('gray')
+                    ->tooltip('Abrir la página oficial en otra pestaña')
+                    ->url(fn (Convocatoria $record): ?string => $record->url_original ?: null, shouldOpenInNewTab: true)
+                    ->visible(fn (Convocatoria $record): bool => filled($record->url_original)),
 
                 EditAction::make()
                     ->label('Editar')

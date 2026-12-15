@@ -29,7 +29,8 @@ class DepartamentosTable
                     ->sortable(),
                 IconColumn::make('estado')
                     ->label('Activo')
-                    ->boolean(),
+                    ->boolean()
+                    ->sortable(),
                 TextColumn::make('updated_at')
                     ->label('Actualizado')
                     ->since()

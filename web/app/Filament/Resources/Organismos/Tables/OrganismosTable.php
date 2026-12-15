@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Organismos\Tables;
 
+use App\Filament\Concerns\OrdenPorEtiqueta;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -32,14 +34,23 @@ class OrganismosTable
                     ->label('Tipo')
                     ->badge()
                     ->color('gray')
-                    ->formatStateUsing(fn (?string $state): string => self::TIPOS[$state] ?? (string) $state),
+                    ->formatStateUsing(fn (?string $state): string => self::TIPOS[$state] ?? (string) $state)
+                    ->sortable(query: OrdenPorEtiqueta::de('tipo_organismo', self::TIPOS)),
                 TextColumn::make('convocatorias_count')
                     ->label('Convocatorias')
                     ->alignCenter()
                     ->sortable(),
                 IconColumn::make('estado')
                     ->label('Activo')
-                    ->boolean(),
+                    ->boolean()
+                    ->sortable(),
+            ])
+            ->groups([
+                Group::make('tipo_organismo')
+                    ->label('Tipo')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn ($record): string => self::TIPOS[$record->tipo_organismo] ?? ($record->tipo_organismo ?: 'Sin tipo'))
+                    ->orderQueryUsing(OrdenPorEtiqueta::de('tipo_organismo', self::TIPOS)),
             ])
             ->recordActions([
                 EditAction::make()->label('Editar')->iconButton()->tooltip('Editar'),

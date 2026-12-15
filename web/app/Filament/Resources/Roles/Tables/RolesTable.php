@@ -100,6 +100,9 @@ class RolesTable
                     ->label('Editar'),
             ])
 
+            ->emptyStateHeading('No hay roles con esos filtros')
+            ->emptyStateDescription('Quita los filtros para ver los roles de la plataforma.')
+
             ->defaultSort(
                 'nombre'
             );

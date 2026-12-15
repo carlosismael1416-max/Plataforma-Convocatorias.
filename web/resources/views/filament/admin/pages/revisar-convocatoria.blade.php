@@ -154,7 +154,7 @@
             <section class="rv-tarjeta">
                 <h3>1. Validador automático</h3>
                 <p class="rv-ayuda">Vuelve a leer la página oficial con el mismo validador del motor (puntaje mínimo 70) y te dice por qué no la publicó. Si aquí no tiene fecha de cierre y la página oficial sí la trae, la guarda sola; no cambia nada más.</p>
-                <button type="button" class="rv-boton" wire:click="validarAhora" wire:loading.attr="disabled" wire:target="validarAhora" @disabled(! $convocatoria->url_original)>
+                <button type="button" class="rv-boton" wire:click="validarAhora" title="Vuelve a leer la página oficial y pasa otra vez el validador, sin publicar todavía" wire:loading.attr="disabled" wire:target="validarAhora" @disabled(! $convocatoria->url_original)>
                     <span wire:loading.remove wire:target="validarAhora">🔎 Validar ahora</span>
                     <span wire:loading wire:target="validarAhora">Leyendo la página oficial…</span>
                 </button>
@@ -222,11 +222,11 @@
                     @endif
 
                     <div class="rv-botones">
-                        <button type="button" class="rv-boton rv-verde" wire:click="publicar" wire:confirm="¿Publicar esta convocatoria? La verán docentes y directivos." wire:loading.attr="disabled" @disabled($impedimentos)>✅ Publicar</button>
+                        <button type="button" class="rv-boton rv-verde" wire:click="publicar" title="La convocatoria aparecerá en la búsqueda de docentes y directivos" wire:confirm="¿Publicar esta convocatoria? La verán docentes y directivos." wire:loading.attr="disabled" @disabled($impedimentos)>✅ Publicar</button>
                         @if ($convocatoria->estado === 'PENDIENTE_REVISION')
-                            <button type="button" class="rv-boton rv-rojo" wire:click="descartar" wire:confirm="¿Descartar esta convocatoria? El motor ya no la publicará." wire:loading.attr="disabled">🚫 Descartar</button>
+                            <button type="button" class="rv-boton rv-rojo" wire:click="descartar" title="No se publica y el motor no la volverá a proponer; podrás recuperarla desde la pestaña Descartadas" wire:confirm="¿Descartar esta convocatoria? El motor ya no la publicará." wire:loading.attr="disabled">🚫 Descartar</button>
                         @else
-                            <button type="button" class="rv-boton" wire:click="devolver" wire:loading.attr="disabled">↩️ Devolver a no publicadas</button>
+                            <button type="button" class="rv-boton" wire:click="devolver" title="La regresa a No publicadas para decidir después" wire:loading.attr="disabled">↩️ Devolver a no publicadas</button>
                         @endif
                     </div>
                 @endif
