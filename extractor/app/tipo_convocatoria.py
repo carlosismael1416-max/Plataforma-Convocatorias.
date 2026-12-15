@@ -15,6 +15,8 @@ Tipos:
     CONCURSO        concursos, olimpiadas, retos, hackatones
     EVENTO          congresos, ferias, foros, expociencias
     FORMACION       cursos, talleres, diplomados, veranos, estancias
+    PROGRAMA        programas de movilidad, intercambio o vinculación que no
+                    son una beca ni un fondo para proyectos (15-dic-2026)
     NO_APLICA       interno: resultados, vacantes, no elegibles (nunca
                     se publica ni se muestra en el historial)
 """
@@ -37,7 +39,14 @@ _PATRONES_TIPO = (
     ("PREMIO", r"\bpremios?\b|\breconocimientos?\b|\bdistincion\b|\bpresea\b|\bgalardon\b|\bmedalla\b"),
     ("EVENTO", r"\bcongresos?\b|\bferias?\b|\bforos?\b|\bsimposios?\b|\bseminarios?\b|\bencuentros?\b|\bjornadas?\b|\bexpociencias\b|\bcoloquios?\b|\bsemana (nacional |estatal )?de (la )?ciencia\b"),
     ("FORMACION", r"\bcursos?\b|\btalleres?\b|\bdiplomados?\b|\bverano de la (ciencia|investigacion)\b|\bformacion temprana\b|\bestancias?\b|\bescuela de verano\b|\bcapacitacion\b"),
+    # Al final: «Programa de becas» es beca y «Programa de apoyo a
+    # proyectos» es financiamiento (ver _NO_ES_PROGRAMA).
+    ("PROGRAMA", r"\bprogramas?\b|\bmovilidad\b|\bintercambio\b"),
 )
+
+# Un «programa» que en realidad reparte dinero para proyectos sigue siendo
+# financiamiento (el caso original de la plataforma).
+_NO_ES_PROGRAMA = r"\bproyectos?\b|\bfondos?\b|\bfinanciamiento\b|\bapoyos? (economicos? )?(a|para) (la )?(investigacion|innovacion|proyectos)\b|\bestimulos?\b|\bsubsidios?\b"
 
 _PATRONES_AUDIENCIA = (
     ("ESTUDIANTES", r"\bestudiantes?\b|\balumn[oa]s?\b|\bjovenes\b|\bbachillerato\b|\blicenciatura\b|\bpregrado\b|\bnivel (medio )?superior\b|\btesistas?\b|\btesis\b|\bposgrado\b|\bmaestria\b|\bdoctorado\b|\bverano de la (ciencia|investigacion)\b|\bformacion temprana\b|\bninas? y ninos\b|\bninez\b"),
@@ -106,6 +115,7 @@ NOMBRES_TIPO = {
     "PREMIO": "premio",
     "EVENTO": "evento",
     "FORMACION": "formación",
+    "PROGRAMA": "programa",
 }
 
 NOMBRES_AUDIENCIA = {
@@ -148,21 +158,32 @@ def clasificar_tipo(
     motivo = motivo_no_aplica(titulo, url)
     if not motivo and re.search(_CUERPO_VACANTE_SPC, cuerpo):
         motivo = "vacante del Servicio Profesional de Carrera"
+    if not motivo:
+        # Enlaces del menú de un sitio («Blog», «Prensa», «Agenda») y lo
+        # que no dice ser una oportunidad (app/es_oportunidad.py).
+        from app.es_oportunidad import motivo_no_oportunidad
+
+        no_oportunidad = motivo_no_oportunidad(titulo, url, f"{objetivo or ''} {descripcion or ''}")
+        if no_oportunidad:
+            motivo = f"no es una oportunidad ({no_oportunidad})"
+
     if motivo:
         return {
             "tipo": "NO_APLICA",
             "dirigido_a": [],
             "motivo": motivo,
-            "explicacion": {"tipo": f"No se publica: el título o la dirección indican {motivo}."},
+            "explicacion": {"tipo": f"No se publica: {motivo}." if motivo.startswith("no es") else f"No se publica: el título o la dirección indican {motivo}."},
         }
 
     tipo = "FINANCIAMIENTO"
     explicacion_tipo = (
         "Financiamiento: es el tipo por omisión, porque ni el título ni la "
-        "dirección mencionan beca, concurso, premio, evento o formación."
+        "dirección mencionan beca, concurso, premio, evento, formación o programa."
     )
     for nombre, patron in _PATRONES_TIPO:
         palabra = _palabra(patron, titulo_ruta)
+        if palabra and nombre == "PROGRAMA" and re.search(_NO_ES_PROGRAMA, titulo_ruta):
+            continue
         if palabra:
             tipo = nombre
             explicacion_tipo = f"{NOMBRES_TIPO[nombre].capitalize()}: el título o la dirección dicen «{palabra}»."

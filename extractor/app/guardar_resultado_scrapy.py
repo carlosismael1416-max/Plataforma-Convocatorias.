@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 from app.duplicados import buscar_misma
 from app.urls import hash_url
-
+from app.es_oportunidad import motivo_no_oportunidad
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -371,6 +371,21 @@ def guardar_resultado_scrapy(
                             existente[2]
                         ),
                         "archivos": archivos,
+                    }
+
+                # Solo entra lo que es una oportunidad para ITSVA: los enlaces
+                # del menú de un sitio («Blog», «Prensa», «Agenda») se omiten.
+                motivo = motivo_no_oportunidad(
+                    titulo,
+                    url_original,
+                    resultado.get("descripcion"),
+                )
+
+                if motivo:
+                    return {
+                        "estado": "NO_ES_OPORTUNIDAD",
+                        "convocatoria_id": None,
+                        "motivo": motivo,
                     }
 
                 cursor.execute(

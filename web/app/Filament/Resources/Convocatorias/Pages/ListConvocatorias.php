@@ -59,11 +59,11 @@ class ListConvocatorias extends ListRecords
     protected function getViewData(): array
     {
         $total =
-            Convocatoria::query()
+            Convocatoria::query()->noOcultas()
                 ->count();
 
         $pendientes =
-            Convocatoria::query()
+            Convocatoria::query()->noOcultas()
                 ->where(
                     'estado',
                     'PENDIENTE_REVISION'
@@ -72,17 +72,17 @@ class ListConvocatorias extends ListRecords
 
         // Mismo criterio que el docente: publicadas y vigentes.
         $publicadasActivas =
-            Convocatoria::query()
+            Convocatoria::query()->noOcultas()
                 ->visibles()
                 ->count();
 
         $cerradasArchivadas =
-            Convocatoria::query()
+            Convocatoria::query()->noOcultas()
                 ->where(fn ($q) => $q->historial()->orWhere('estado', 'ARCHIVADA'))
                 ->count();
 
         $descartadas =
-            Convocatoria::query()
+            Convocatoria::query()->noOcultas()
                 ->where(
                     'estado',
                     'DESCARTADA'
@@ -90,7 +90,7 @@ class ListConvocatorias extends ListRecords
                 ->count();
 
         $scraping =
-            Convocatoria::query()
+            Convocatoria::query()->noOcultas()
                 ->where(
                     'origen',
                     'SCRAPING'
@@ -98,14 +98,19 @@ class ListConvocatorias extends ListRecords
                 ->count();
 
         $manuales =
-            Convocatoria::query()
+            Convocatoria::query()->noOcultas()
                 ->where(
                     'origen',
                     'MANUAL'
                 )
                 ->count();
 
+        $noAplican = Convocatoria::query()->where('tipo', 'NO_APLICA')->count();
+
         return [
+            'noAplican' =>
+                $noAplican,
+
             'totalConvocatorias' =>
                 $total,
 
