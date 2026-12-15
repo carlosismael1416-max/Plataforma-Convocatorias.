@@ -376,6 +376,15 @@ RETURNING
 """
 
 
+def hashes_borrados(cursor) -> set[str]:
+    """url_hash de descubrimientos ya borrados (vacío si falta la tabla)."""
+    cursor.execute("SELECT to_regclass('public.descubrimientos_borrados') IS NOT NULL")
+    if not cursor.fetchone()[0]:
+        return set()
+    cursor.execute("SELECT url_hash FROM descubrimientos_borrados")
+    return {fila[0] for fila in cursor.fetchall()}
+
+
 def guardar_descubrimientos(
     candidatos: list[dict],
 ) -> dict:
@@ -383,6 +392,7 @@ def guardar_descubrimientos(
         "recibidos": len(candidatos),
         "insertados": 0,
         "actualizados": 0,
+        "omitidos_borrados": 0,
         "errores": [],
         "registros": [],
     }
@@ -395,11 +405,19 @@ def guardar_descubrimientos(
     try:
         cursor = conexion.cursor()
 
+        # Enlaces que la limpieza ya borró por descartados o con puntaje 0
+        # (app/limpiar_descubrimientos.py): no se vuelven a agregar.
+        borrados = hashes_borrados(cursor)
+
         for candidato in candidatos:
             try:
                 registro = preparar_registro(
                     candidato
                 )
+
+                if registro["url_hash"] in borrados:
+                    resumen["omitidos_borrados"] += 1
+                    continue
 
                 valores = (
                     registro["titulo"],

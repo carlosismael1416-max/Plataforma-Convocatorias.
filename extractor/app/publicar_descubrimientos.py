@@ -1724,25 +1724,27 @@ def procesar_descubrimiento(
                 intento_registrado=True,
             )
 
+        # El extractor funcionó, pero la página no tiene una convocatoria que
+        # registrar (una noticia, un boletín, una sección del sitio). No es
+        # una falla: queda descartado y la limpieza lo borra en unos días.
         actualizar_descubrimiento(
             descubrimiento["id"],
-            estado="ERROR",
+            estado="DESCARTADO",
             fuente_id=fuente_id,
             error=(
-                "El extractor terminó, "
-                "pero no se pudo vincular "
-                "con seguridad una "
-                "convocatoria."
+                "Se revisó la página y no contiene una convocatoria "
+                "para registrar (puede ser una noticia, un boletín o "
+                "una sección del sitio)."
             ),
             salida=salida,
         )
 
         return {
             "estado":
-                "ERROR",
+                "DESCARTADO",
 
             "error":
-                "SIN_VINCULO_SEGURO",
+                "SIN_CONVOCATORIA",
         }
 
     # =========================================================
@@ -1883,6 +1885,7 @@ def procesar_aprobados(
         "marcos": 0,
         "revision_final": 0,
         "temporales": 0,
+        "descartados": 0,
         "errores": 0,
         "pospuestos": 0,
         "resultados": [],
@@ -1981,6 +1984,10 @@ def procesar_aprobados(
             resumen[
                 "temporales"
             ] += 1
+
+        elif resultado["estado"] == "DESCARTADO":
+            # La página no tenía convocatoria: no es un error del motor.
+            resumen["descartados"] += 1
 
         else:
             resumen[

@@ -685,6 +685,16 @@ def ejecutar_ciclo(
             "=" * 70
         )
 
+        # Limpieza: descubrimientos descartados o con puntaje 0 de hace
+        # más de unos días (app/limpiar_descubrimientos.py).
+        try:
+            from app.limpiar_descubrimientos import borrar_descartados, dias_borrado
+
+            borrados = borrar_descartados()
+            print(f"Limpieza: {len(borrados)} descubrimientos descartados o con puntaje 0 de hace más de {dias_borrado()} días borrados.")
+        except Exception as error:
+            print(f"Limpieza de descubrimientos omitida: {type(error).__name__}: {error}")
+
         # =====================================================
         # 1. DESCUBRIR
         # =====================================================
