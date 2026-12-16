@@ -59,6 +59,29 @@ class DescubrimientoWeb extends Model
         ];
     }
 
+    /**
+     * Días tras los que el motor borra un descubrimiento descartado o con
+     * puntaje 0 (extractor/app/limpiar_descubrimientos.py; allá se cambia con
+     * DESCUBRIMIENTOS_DIAS_BORRADO).
+     */
+    public const DIAS_BORRADO = 6;
+
+    private const ESTADOS_PROTEGIDOS = ['NUEVO', 'APROBADO', 'EN_PROCESO', 'REVISION_FINAL', 'PROCESADO', 'ERROR_TEMPORAL'];
+
+    /** Fecha en que la limpieza automática lo borrará, o null si no aplica. */
+    public function fechaBorrado(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->convocatoria_id || in_array($this->estado, self::ESTADOS_PROTEGIDOS, true)) {
+            return null;
+        }
+
+        if ($this->estado !== 'DESCARTADO' && ($this->evaluacion_score === null || (int) $this->evaluacion_score !== 0)) {
+            return null;
+        }
+
+        return ($this->descubierto_en ?? $this->created_at)?->copy()->addDays(self::DIAS_BORRADO);
+    }
+
     public function fuente(): BelongsTo
     {
         return $this->belongsTo(
