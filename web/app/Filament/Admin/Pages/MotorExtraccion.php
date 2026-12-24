@@ -110,6 +110,53 @@ class MotorExtraccion extends Page
             ->send();
     }
 
+    /** URL de la API del extractor (FastAPI en 127.0.0.1:8001). */
+    private function apiExtractor(): string
+    {
+        return rtrim((string) config('services.extractor.url', 'http://127.0.0.1:8001'), '/');
+    }
+
+    /**
+     * Estado del ciclo completo (GET /ciclo/estado): si hay uno en curso,
+     * en qué fase va y el resumen del último. Null si la API no responde.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function estadoCiclo(): ?array
+    {
+        try {
+            $respuesta = Http::acceptJson()->timeout(2)->get($this->apiExtractor() . '/ciclo/estado');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $respuesta->successful() && is_array($respuesta->json()) ? $respuesta->json() : null;
+    }
+
+    /** Texto de un «detail» de FastAPI, que puede ser texto o una lista de errores. */
+    private static function detalleApi(\Illuminate\Http\Client\Response $respuesta): string
+    {
+        $detalle = $respuesta->json('detail');
+
+        if (is_array($detalle)) {
+            $detalle = collect($detalle)
+                ->map(fn ($e) => is_array($e) ? ($e['msg'] ?? json_encode($e)) : (string) $e)
+                ->implode(' ');
+        }
+
+        return is_string($detalle) && trim($detalle) !== ''
+            ? $detalle
+            : 'El motor respondió con HTTP ' . $respuesta->status() . '.';
+    }
+
+    /**
+     * «Ejecutar ciclo»: el ciclo completo, igual que el automático de cada
+     * 6 horas pero leyendo TODAS las fuentes oficiales sin esperar su
+     * frecuencia: búsqueda en internet, evaluación, publicación, fuentes,
+     * seguimiento y revalidación (POST /ciclo/ejecutar).
+     *
+     * Si la página se abrió desde una fuente (?fuente=), solo extrae esa.
+     */
     public function ejecutarCiclo(): void
     {
         if (! InterruptorMotor::activo()) {
@@ -122,204 +169,121 @@ class MotorExtraccion extends Page
             return;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | EVITAR EJECUCIONES SIMULTÁNEAS
-        |--------------------------------------------------------------------------
-        */
-
-        $hayEjecucionActiva =
-            EjecucionScraping::query()
-                ->enCurso()
-                ->exists();
-
-        if ($hayEjecucionActiva) {
-            Notification::make()
-                ->title(
-                    'El motor ya está trabajando'
-                )
-                ->body(
-                    'Espera a que termine la ejecución actual antes de iniciar otra.'
-                )
-                ->warning()
-                ->send();
-
-            return;
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | FUENTE A EJECUTAR
-        |--------------------------------------------------------------------------
-        */
-
         if ($this->fuente) {
-            $fuente =
-                Fuente::query()
-                    ->find(
-                        $this->fuente
-                    );
-        } else {
-            /*
-             * Mientras el motor JavaScript no esté
-             * implementado, seleccionamos únicamente
-             * una fuente activa compatible con Scrapy.
-             */
-            $fuente =
-                Fuente::query()
-                    ->where(
-                        'activa',
-                        true
-                    )
-                    ->where(
-                        'requiere_javascript',
-                        false
-                    )
-                    ->orderBy('id')
-                    ->first();
-        }
-
-
-        if (! $fuente) {
-            Notification::make()
-                ->title(
-                    'No hay una fuente disponible'
-                )
-                ->body(
-                    'No existe una fuente activa compatible con el extractor actual.'
-                )
-                ->warning()
-                ->send();
+            $this->extraerFuente();
 
             return;
         }
-
-
-        if (! $fuente->activa) {
-            Notification::make()
-                ->title(
-                    'Fuente inactiva'
-                )
-                ->body(
-                    'La fuente seleccionada está desactivada.'
-                )
-                ->warning()
-                ->send();
-
-            return;
-        }
-
-
-        if ($fuente->requiere_javascript) {
-            Notification::make()
-                ->title(
-                    'Fuente todavía no compatible'
-                )
-                ->body(
-                    'Esta fuente requiere JavaScript. Su motor de extracción se integrará posteriormente.'
-                )
-                ->warning()
-                ->send();
-
-            return;
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | FASTAPI
-        |--------------------------------------------------------------------------
-        */
-
-        $apiUrl =
-            rtrim(
-                (string) config(
-                    'services.extractor.url',
-                    'http://127.0.0.1:8001'
-                ),
-                '/'
-            );
 
         try {
-            $respuesta =
-                Http::acceptJson()
-                    ->timeout(5)
-                    ->post(
-                        $apiUrl
-                        . '/scraping/ejecutar',
-                        [
-                            'fuente_id' =>
-                                $fuente->id,
-
-                            'limite' =>
-                                5,
-
-                            'guardar' =>
-                                true,
-                        ]
-                    );
-
+            // Con datos explícitos: sin ellos Laravel manda «[]» (una lista) y la
+            // API espera un objeto.
+            $respuesta = Http::acceptJson()->timeout(10)->post($this->apiExtractor() . '/ciclo/ejecutar', [
+                'cantidad_google' => 10,
+                'max_publicaciones' => 10,
+            ]);
         } catch (\Throwable $error) {
             report($error);
 
             Notification::make()
-                ->title(
-                    'Motor de extracción no disponible'
-                )
-                ->body(
-                    'Laravel no pudo comunicarse con FastAPI. Verifica que el servicio esté ejecutándose.'
-                )
+                ->title('Motor de extracción no disponible')
+                ->body('Laravel no pudo comunicarse con FastAPI. Verifica que el servicio esté ejecutándose.')
                 ->danger()
                 ->send();
 
             return;
         }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | RESPUESTA DEL EXTRACTOR
-        |--------------------------------------------------------------------------
-        */
 
         if ($respuesta->status() !== 202) {
-            $detalle =
-                $respuesta->json(
-                    'detail'
-                );
+            Notification::make()
+                ->title($respuesta->status() === 409 ? 'El motor ya está trabajando' : 'No se pudo iniciar el ciclo')
+                ->body(self::detalleApi($respuesta))
+                ->warning()
+                ->send();
 
-            if (
-                ! is_string($detalle)
-                || trim($detalle) === ''
-            ) {
-                $detalle =
-                    'FastAPI respondió con HTTP '
-                    . $respuesta->status()
-                    . '.';
-            }
+            return;
+        }
+
+        // La barra de progreso aparece sin esperar su siguiente consulta.
+        $this->dispatch('ciclo-iniciado');
+
+        Notification::make()
+            ->title('Ciclo completo iniciado')
+            ->body('Buscando en internet y en las ' . $this->fuentesCompatibles()->count() . ' fuentes oficiales activas. Corre en segundo plano; el avance se ve en esta página.')
+            ->success()
+            ->send();
+    }
+
+    /** Fuentes que el ciclo lee (activas, sin JavaScript y configuradas a mano). */
+    private function fuentesCompatibles()
+    {
+        return Fuente::query()
+            ->where('activa', true)
+            ->where('requiere_javascript', false)
+            ->get()
+            ->reject(fn (Fuente $f) => filter_var(data_get($f->selector_config, 'creada_automaticamente'), FILTER_VALIDATE_BOOLEAN)
+                || data_get($f->selector_config, 'programa_anual') !== null);
+    }
+
+    /** Extracción de la fuente elegida (la página se abrió desde ella). */
+    private function extraerFuente(): void
+    {
+        if (EjecucionScraping::query()->enCurso()->exists()) {
+            Notification::make()
+                ->title('El motor ya está trabajando')
+                ->body('Espera a que termine la ejecución actual antes de iniciar otra.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $fuente = Fuente::query()->find($this->fuente);
+
+        if (! $fuente || ! $fuente->activa) {
+            Notification::make()->title('Fuente inactiva')->body('La fuente seleccionada no existe o está desactivada.')->warning()->send();
+
+            return;
+        }
+
+        if ($fuente->requiere_javascript) {
+            Notification::make()
+                ->title('Fuente todavía no compatible')
+                ->body('Esta fuente requiere JavaScript. Su motor de extracción se integrará posteriormente.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        try {
+            $respuesta = Http::acceptJson()->timeout(5)->post($this->apiExtractor() . '/scraping/ejecutar', [
+                'fuente_id' => $fuente->id,
+                // Las ya registradas se saltan sin contar: el límite es de nuevas.
+                'limite' => 30,
+                'guardar' => true,
+            ]);
+        } catch (\Throwable $error) {
+            report($error);
 
             Notification::make()
-                ->title(
-                    'No se pudo iniciar el ciclo'
-                )
-                ->body($detalle)
+                ->title('Motor de extracción no disponible')
+                ->body('Laravel no pudo comunicarse con FastAPI. Verifica que el servicio esté ejecutándose.')
                 ->danger()
                 ->send();
 
             return;
         }
 
+        if ($respuesta->status() !== 202) {
+            Notification::make()->title('No se pudo iniciar la extracción')->body(self::detalleApi($respuesta))->danger()->send();
+
+            return;
+        }
 
         Notification::make()
-            ->title(
-                'Ciclo de extracción iniciado'
-            )
-            ->body(
-                'Se inició la extracción de '
-                . $fuente->nombre
-                . '. El proceso continuará en segundo plano.'
-            )
+            ->title('Extracción iniciada')
+            ->body('Se inició la extracción de ' . $fuente->nombre . '. El proceso continuará en segundo plano.')
             ->success()
             ->send();
     }
@@ -620,6 +584,9 @@ class MotorExtraccion extends Page
 
         return $this->datosInterruptor() + [
             'apiDisponible' => $apiDisponible,
+
+            // Ciclo completo (botón «Ejecutar ciclo» o el automático).
+            'ciclo' => $apiDisponible ? $this->estadoCiclo() : null,
 
             'cargaInicial' => \App\Services\CargaInicial::estado(),
 

@@ -388,6 +388,16 @@ def guardar_resultado_scrapy(
                         "motivo": motivo,
                     }
 
+                # Categoría o archivo del sitio (una convocatoria retirada que
+                # redirige a su categoría): no es una convocatoria.
+                from app.paginas_listado import es_pagina_de_listado
+
+                if es_pagina_de_listado(url_original, titulo):
+                    return {
+                        "estado": "PAGINA_LISTADO",
+                        "convocatoria_id": None,
+                    }
+
                 cursor.execute(
                     """
                     INSERT INTO convocatorias (

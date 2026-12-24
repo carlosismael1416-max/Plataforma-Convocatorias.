@@ -76,9 +76,21 @@ def dominio_institucional(
         return True
 
     # Organismos conocidos de ciencia
+    # (ampliado el 23-dic-2026 con organismos que convocan a
+    # instituciones de educación superior de México).
     dominios_conocidos = {
         "secihti.mx",
         "conahcyt.mx",
+        "tecnm.mx",
+        "anuies.mx",
+        "comexus.org.mx",
+        "fumec.org.mx",
+        "amc.mx",
+        "oas.org",
+        "unesco.org",
+        "britishcouncil.org.mx",
+        "daad.mx",
+        "campusfrance.org",
     }
 
     for conocido in dominios_conocidos:
@@ -152,6 +164,18 @@ def evaluar_fila(
         fila.get("titulo"),
         fila.get("url_original"),
     )
+
+    # Categoría, etiqueta o archivo de un sitio: lista varias
+    # convocatorias pero no es una (app/paginas_listado.py).
+    from app.paginas_listado import es_pagina_de_listado
+
+    if es_pagina_de_listado(fila.get("url_original"), fila.get("titulo")):
+        return {
+            "score": 0,
+            "estado": "DESCARTADO",
+            "condiciones": {"no_es_listado": False},
+            "razones": ["Página de listado (categoría o archivo), no una convocatoria"],
+        }
 
     if not elegibilidad["elegible"]:
         razones.append(

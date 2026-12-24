@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 
+from app.avance_ciclo import avance_paso
+
 from difflib import SequenceMatcher
 from urllib.parse import urlparse
 
@@ -1541,6 +1543,15 @@ def procesar_descubrimiento(
         "5",
     ]
 
+    # Archivo propio de esta extracción (no pisa el de otras en curso);
+    # el resultado se lee de la salida del proceso.
+    import os
+    import tempfile
+
+    descriptor, salida_temporal = tempfile.mkstemp(prefix="scraping_descubrimiento_", suffix=".json")
+    os.close(descriptor)
+    comando += ["--salida", salida_temporal]
+
     print()
     print(
         "Ejecutando extractor:"
@@ -1560,6 +1571,8 @@ def procesar_descubrimiento(
         )
 
     except subprocess.TimeoutExpired:
+        if os.path.exists(salida_temporal):
+            os.unlink(salida_temporal)
         actualizar_descubrimiento(
             descubrimiento["id"],
             estado="ERROR_TEMPORAL",
@@ -1578,6 +1591,9 @@ def procesar_descubrimiento(
             "error":
                 "TIMEOUT",
         }
+
+    if os.path.exists(salida_temporal):
+        os.unlink(salida_temporal)
 
     salida = (
         (proceso.stdout or "")
@@ -1894,6 +1910,8 @@ def procesar_aprobados(
     for posicion, descubrimiento in enumerate(
         aprobados
     ):
+        avance_paso(posicion + 1, len(aprobados), f"Extrayendo «{descubrimiento.get('titulo') or 'descubrimiento'}»")
+
         if (
             terminar_antes_de is not None
             and time.monotonic()
@@ -2191,6 +2209,8 @@ def revalidar_pendientes(
     for posicion, (convocatoria_id, titulo) in enumerate(
         pendientes
     ):
+        avance_paso(posicion + 1, len(pendientes), f"Revalidando «{titulo or convocatoria_id}»")
+
         if (
             terminar_antes_de is not None
             and time.monotonic()

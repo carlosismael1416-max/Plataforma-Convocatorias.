@@ -108,6 +108,7 @@ def ejecutar(
     fuente_id,
     url_inicial,
     rutas=None,
+    salida=None,
 ):
     if limite < 1:
         raise ValueError(
@@ -140,7 +141,11 @@ def ejecutar(
             "con --guardar."
         )
 
-    if guardar:
+    # Cada ejecución puede pedir su propio archivo (--salida): así una
+    # extracción manual y el ciclo automático no se pisan el resultado.
+    if salida:
+        archivo_salida = Path(salida)
+    elif guardar:
         archivo_salida = (
             BASE_DIR / "scraping_guardado.json"
         )
@@ -459,6 +464,12 @@ def main():
         help="Fecha de referencia AAAA-MM-DD.",
     )
 
+    parser.add_argument(
+        "--salida",
+        default=None,
+        help="Archivo JSON de salida (por omisión, el compartido de siempre).",
+    )
+
     argumentos = parser.parse_args()
 
 
@@ -471,6 +482,7 @@ def main():
         fuente_id=argumentos.fuente_id,
         url_inicial=argumentos.url,
         rutas=argumentos.rutas,
+        salida=argumentos.salida,
     )
 
 

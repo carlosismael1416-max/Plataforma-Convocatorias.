@@ -626,7 +626,7 @@
                 <strong style="font-size: 14px">Carga inicial de convocatorias 2025 – 2026</strong>
                 <div style="font-size: 12px; color: #475569; margin-top: 4px">
                     @if ($cargaInicial['en_curso'])
-                        ⏳ En curso desde {{ $cargaInicial['desde']?->format('d/m/Y H:i') }}. Corre en segundo plano; te llegará una notificación al terminar.
+                        ⏳ En curso desde {{ $cargaInicial['desde']?->timezone('America/Merida')->format('d/m/Y H:i') }}. Corre en segundo plano; te llegará una notificación al terminar.
                     @elseif ($cargaInicial['omitida'])
                         Se omitió desde el Dashboard. Puedes hacerla aquí eligiendo los años y las fuentes.
                     @elseif ($cargaInicial['completada'])
@@ -759,6 +759,9 @@
         </div>
 
 
+        {{-- Barra de progreso del ciclo (botón o automático). --}}
+        <livewire:progreso-ciclo />
+
         <div class="layout">
 
             <div class="column">
@@ -782,9 +785,13 @@
                         </div>
 
 
+                        @php
+                            $cicloEnCurso = (bool) ($ciclo['en_curso'] ?? false);
+                        @endphp
+
                         <div
                             class="header-actions"
-                            @if ($ejecucionActiva)
+                            @if ($ejecucionActiva || $cicloEnCurso)
                                 wire:poll.5s="$refresh"
                             @endif
                         >
@@ -807,20 +814,23 @@
                                 wire:loading.attr="disabled"
                                 wire:target="ejecutarCiclo"
                                 @disabled(
-                                    $ejecucionActiva !== null
+                                    $cicloEnCurso
+                                    || ($fuenteContexto && $ejecucionActiva !== null)
                                     || ! $motorActivo
                                 )
                                 title="{{
-                                    $ejecucionActiva
-                                        ? 'Hay una ejecución activa.'
-                                        : 'Iniciar un ciclo real de extracción.'
+                                    $cicloEnCurso
+                                        ? 'Hay un ciclo en curso.'
+                                        : ($fuenteContexto
+                                            ? 'Extraer las convocatorias nuevas de esta fuente.'
+                                            : 'Buscar en internet y en todas las fuentes oficiales.')
                                 }}"
                             >
                                 <span
                                     wire:loading.remove
                                     wire:target="ejecutarCiclo"
                                 >
-                                    Ejecutar ciclo
+                                    {{ $cicloEnCurso ? 'Ciclo en curso…' : ($fuenteContexto ? 'Extraer esta fuente' : 'Ejecutar ciclo') }}
                                 </span>
 
                                 <span
@@ -834,6 +844,31 @@
                         </div>
 
                     </div>
+
+
+                    {{-- Ciclo completo: avance si corre, resumen del último si no. --}}
+                    @if ($ciclo && ! $fuenteContexto && ! $cicloEnCurso)
+                        @php
+                            $avance = $ciclo['avance'] ?? null;
+                            $ultimoCiclo = $ciclo['ultimo'] ?? null;
+                            $hora = fn ($iso) => $iso ? \Illuminate\Support\Carbon::parse($iso)->timezone('America/Merida')->format('d/m/Y H:i') : '—';
+                        @endphp
+
+                        <div class="me-ciclo" style="margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; border: 1px solid {{ $cicloEnCurso ? '#BFD3F2' : '#E2E8F0' }}; background: {{ $cicloEnCurso ? '#EEF4FD' : 'rgba(248, 250, 252, .7)' }}; color: #1E293B">
+                            @if ($ultimoCiclo)
+                                <strong>Último ciclo completo:</strong>
+                                {{ $hora($ultimoCiclo['fin'] ?? $ultimoCiclo['inicio'] ?? null) }}
+                                ({{ ($ultimoCiclo['origen'] ?? '') === 'MANUAL' ? 'desde el panel' : 'automático' }},
+                                {{ mb_strtolower(str_replace('_', ' ', (string) ($ultimoCiclo['estado'] ?? ''))) }})
+                                · {{ (int) ($ultimoCiclo['descubiertos_nuevos'] ?? 0) }} descubiertos nuevos en internet
+                                · {{ (int) ($ultimoCiclo['fuentes_consultadas'] ?? 0) }} fuentes leídas
+                                · {{ (int) ($ultimoCiclo['publicados'] ?? 0) }} publicadas
+                                @if ((int) ($ultimoCiclo['suspendido_minutos'] ?? 0) > 0)
+                                    <br><span style="color: #92400E">El equipo estuvo suspendido unos {{ (int) $ultimoCiclo['suspendido_minutos'] }} min durante ese ciclo: el automático de cada 6 horas solo corre con el equipo encendido.</span>
+                                @endif
+                            @endif
+                        </div>
+                    @endif
 
 
                     @forelse (
@@ -922,7 +957,8 @@
                                         {{
                                             $ejecucion
                                                 ->fecha_inicio
-                                                ?->format(
+                                                ?->timezone('America/Merida')
+                                                ->format(
                                                     'd/m/Y H:i'
                                                 )
                                             ?? 'Sin fecha'
@@ -1293,7 +1329,8 @@
                                     {{
                                         $ultimaEjecucion
                                             ?->fecha_inicio
-                                            ?->format(
+                                            ?->timezone('America/Merida')
+                                            ->format(
                                                 'd/m/Y H:i'
                                             )
                                         ?? 'Sin registro'

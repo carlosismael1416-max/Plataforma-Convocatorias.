@@ -158,9 +158,9 @@
                         @endif
                     </div>
                 </div>
-                <div class="bit-fecha" title="{{ $error->updated_at?->format('d/m/Y H:i') }}">
+                <div class="bit-fecha" title="{{ $error->updated_at?->timezone('America/Merida')->format('d/m/Y H:i') }}">
                     {{ ($error->updated_at ?? $error->created_at)?->locale('es')->diffForHumans() }}
-                    <span>Desde {{ $error->created_at?->format('d/m/Y') }}</span>
+                    <span>Desde {{ $error->created_at?->timezone('America/Merida')->format('d/m/Y') }}</span>
                 </div>
             </div>
         @empty

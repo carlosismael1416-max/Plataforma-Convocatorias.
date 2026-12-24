@@ -401,7 +401,11 @@ def seguir_convocatorias(*, terminar_antes_de: float, limite: int = MAX_POR_CICL
         resultado["retiradas"] = retirar_no_publicables(conexion)
         pendientes = convocatorias_a_revisar(conexion, limite)
 
-        for conv in pendientes:
+        for numero, conv in enumerate(pendientes, start=1):
+            from app.avance_ciclo import avance_paso
+
+            avance_paso(numero, len(pendientes), f"Revisando «{conv['titulo']}»")
+
             if terminar_antes_de - time.monotonic() < 120:
                 resultado["pospuestas"] += 1
                 continue

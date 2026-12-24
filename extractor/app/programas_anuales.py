@@ -455,6 +455,16 @@ def revisar_programas(guardar: bool = True, forzar: bool = False) -> dict:
             resultado["dof"] = {"notas": len(notas), "hasta": dof_leido}
             resultado["errores"].extend({"programa": "DOF", "error": e} for e in errores_dof)
 
+            # Las mismas notas sirven para encontrar convocatorias de ciencia
+            # y educación (app/descubrimiento/buscar_dof.py).
+            if guardar and notas:
+                try:
+                    from app.descubrimiento.buscar_dof import registrar_convocatorias_dof
+
+                    resultado["dof"]["convocatorias"] = registrar_convocatorias_dof(notas)
+                except Exception as error:
+                    resultado["errores"].append({"programa": "DOF convocatorias", "error": str(error)[:300]})
+
             for programa in PROGRAMAS:
                 partes = urlparse(programa["pagina"])
                 url_base = f"{partes.scheme}://{partes.netloc}/"

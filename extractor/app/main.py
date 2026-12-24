@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -42,6 +43,53 @@ from app.api_consulta import router as router_consulta  # noqa: E402
 
 app.add_middleware(SoloControlLocal)
 app.include_router(router_consulta)
+
+
+# Errores de validación en español: el panel muestra este texto tal cual
+# (antes llegaba el mensaje en inglés de Pydantic, p. ej. «Input should be
+# a valid dictionary or object to extract fields from»).
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+
+MENSAJES_VALIDACION = {
+    "missing": "falta el dato",
+    "model_attributes_type": "se esperaba un objeto con datos",
+    "dict_type": "se esperaba un objeto con datos",
+    "json_invalid": "el JSON no es válido",
+    "int_type": "debe ser un número entero",
+    "int_parsing": "debe ser un número entero",
+    "bool_type": "debe ser verdadero o falso",
+    "bool_parsing": "debe ser verdadero o falso",
+    "string_type": "debe ser texto",
+    "list_type": "debe ser una lista",
+    "greater_than": "es demasiado pequeño",
+    "greater_than_equal": "es demasiado pequeño",
+    "less_than": "es demasiado grande",
+    "less_than_equal": "es demasiado grande",
+    "too_short": "tiene muy pocos elementos",
+    "too_long": "tiene demasiados elementos",
+    "string_too_short": "es demasiado corto",
+    "string_too_long": "es demasiado largo",
+    "url_parsing": "no es una dirección web válida",
+    "url_scheme": "la dirección debe empezar con http:// o https://",
+    "enum": "no es una opción permitida",
+    "literal_error": "no es una opción permitida",
+}
+
+
+@app.exception_handler(RequestValidationError)
+async def validacion_en_espanol(_request, error: RequestValidationError):
+    partes = []
+
+    for detalle in error.errors():
+        campo = ".".join(str(p) for p in detalle.get("loc", ()) if p not in ("body", "query", "path"))
+        mensaje = MENSAJES_VALIDACION.get(detalle.get("type"), "el dato no es válido")
+        partes.append(f"{campo}: {mensaje}" if campo else mensaje)
+
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Los datos enviados al motor no son válidos (" + "; ".join(partes) + ")."},
+    )
 
 
 class EjecutarFuenteRequest(BaseModel):
@@ -202,7 +250,8 @@ def liberar_ejecuciones_vencidas(cursor) -> int:
             "La ejecución no terminó en "
             f"{MINUTOS_MAX_EJECUCION} minutos; "
             "se marcó FALLIDO para liberar "
-            "la reserva.",
+            "la reserva. Suele pasar cuando el equipo "
+            "se suspende o se apaga a media ejecución.",
             vencidas,
         ),
     )
@@ -675,6 +724,140 @@ def iniciar_carga_inicial(forzar: bool = False, datos: CargaInicialRequest | Non
     )
 
     return {"status": "accepted", "message": "La carga inicial empezó en segundo plano.", "process_id": pid}
+
+
+# =========================================================
+# CICLO COMPLETO DESDE EL PANEL («Ejecutar ciclo»)
+# =========================================================
+
+def ciclo_en_curso() -> bool:
+    """¿Algún ciclo (el del temporizador o uno manual) tiene el candado?"""
+    from app.ejecutar_ciclo_automatico import LOCK_ID
+
+    conexion = conectar()
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(%s)", (LOCK_ID,))
+            libre = bool(cursor.fetchone()[0])
+            if libre:
+                cursor.execute("SELECT pg_advisory_unlock(%s)", (LOCK_ID,))
+        conexion.commit()
+    finally:
+        conexion.close()
+
+    return not libre
+
+
+def leer_json(ruta: Path) -> dict | None:
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return datos if isinstance(datos, dict) else None
+
+
+def resumen_ciclo(datos: dict | None) -> dict | None:
+    """Lo que el panel muestra del último ciclo (sin la salida completa)."""
+    if not datos:
+        return None
+
+    def valor(fase: str, clave: str) -> int:
+        bloque = datos.get(fase)
+        return int(bloque.get(clave) or 0) if isinstance(bloque, dict) else 0
+
+    return {
+        "estado": datos.get("estado"),
+        "origen": datos.get("origen", "AUTOMATICO"),
+        "inicio": datos.get("inicio"),
+        "fin": datos.get("fin"),
+        "mensaje": datos.get("mensaje"),
+        "suspendido_minutos": datos.get("suspendido_minutos", 0),
+        # El descubridor deja su resumen en su propio archivo.
+        "descubiertos_nuevos": int(
+            ((leer_json(BASE_DIR / "descubrimiento_vista_previa.json") or {}).get("resumen") or {}).get("nuevos") or 0
+        ),
+        "evaluados": valor("evaluacion", "evaluados"),
+        "aprobados": valor("evaluacion", "aprobados"),
+        "publicados": valor("publicacion", "publicados") + valor("revalidacion", "publicadas"),
+        "fuentes_consultadas": valor("fuentes", "consultadas"),
+        "fuentes_con_error": valor("fuentes", "errores"),
+    }
+
+
+@app.get("/ciclo/estado")
+def estado_ciclo():
+    try:
+        en_curso = ciclo_en_curso()
+    except psycopg.Error:
+        raise HTTPException(status_code=503, detail="No se pudo consultar PostgreSQL.")
+
+    return {
+        "en_curso": en_curso,
+        "avance": leer_json(BASE_DIR / "ciclo_en_curso.json") if en_curso else None,
+        "ultimo": resumen_ciclo(leer_json(BASE_DIR / "ciclo_automatico_ultimo.json")),
+    }
+
+
+class EjecutarCicloRequest(BaseModel):
+    # Noticias por consulta de búsqueda y descubrimientos que se publican.
+    cantidad_google: int = Field(default=10, ge=1, le=30)
+    max_publicaciones: int = Field(default=10, ge=1, le=20)
+
+
+@app.post("/ciclo/ejecutar", status_code=202)
+def ejecutar_ciclo_completo(datos: EjecutarCicloRequest | None = None):
+    """
+    Lanza el ciclo completo en segundo plano: búsqueda en internet,
+    evaluación, publicación, TODAS las fuentes oficiales (sin esperar su
+    frecuencia), seguimiento y revalidación.
+    """
+    if not motor_activo():
+        raise HTTPException(
+            status_code=409,
+            detail="El motor de extracción está apagado. Enciéndelo desde el panel de administración.",
+        )
+
+    exigir_base_actualizada()
+
+    try:
+        if ciclo_en_curso():
+            raise HTTPException(status_code=409, detail="Ya hay un ciclo en ejecución. Espera a que termine.")
+    except psycopg.Error:
+        raise HTTPException(status_code=503, detail="No se pudo consultar PostgreSQL.")
+
+    datos = datos or EjecutarCicloRequest()
+
+    comando = [
+        sys.executable, "-m", "app.ejecutar_ciclo_automatico",
+        "--cantidad-google", str(datos.cantidad_google),
+        "--max-dominios", "5",
+        "--max-publicaciones", str(datos.max_publicaciones),
+        "--forzar-fuentes",
+        "--origen", "MANUAL",
+    ]
+    # Prioridad baja: si el servidor está ocupado, la web va primero.
+    if shutil.which("nice"):
+        comando = ["nice", "-n", "10"] + comando
+
+    registro = open(BASE_DIR / "ciclo_manual.log", "ab")
+    try:
+        proceso = subprocess.Popen(
+            comando,
+            cwd=BASE_DIR,
+            stdout=registro,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    except OSError as error:
+        raise HTTPException(status_code=500, detail=f"No se pudo iniciar el ciclo: {error}")
+    finally:
+        registro.close()
+
+    return {
+        "status": "accepted",
+        "message": "El ciclo completo empezó en segundo plano.",
+        "process_id": proceso.pid,
+    }
 
 
 def revisar_base() -> str | None:

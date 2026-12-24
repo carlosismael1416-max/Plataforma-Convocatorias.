@@ -58,6 +58,14 @@ LOCK_ID = 9262028
 SEGUNDOS_MAX_CICLO = 3600 - 300
 
 
+from app.avance_ciclo import (  # noqa: E402
+    ARCHIVO_EN_CURSO,
+    avance_paso,
+    borrar_avance,
+    marcar_avance,
+)
+
+
 def adquirir_lock(
     conexion,
 ) -> bool:
@@ -422,13 +430,15 @@ LIMITE_FUENTES = 30
 
 
 
-def fuentes_pendientes(conexion, solo: list[int] | None = None) -> list[dict]:
+def fuentes_pendientes(conexion, solo: list[int] | None = None, forzar: bool = False) -> list[dict]:
     """
     Fuentes oficiales activas, configuradas a mano, que ya cumplieron
     su frecuencia (frecuencia_scraping en minutos; 1440 si no tiene).
     Se omiten las que requieren JavaScript (bajo consumo, sin
     navegador) y las creadas automáticamente al publicar descubrimientos.
     Con `solo`, únicamente esas fuentes (carga inicial con selección).
+    Con `forzar` (botón «Ejecutar ciclo» del panel), todas las fuentes
+    aunque no haya pasado su frecuencia.
     """
 
     with conexion.cursor() as cursor:
@@ -446,13 +456,14 @@ def fuentes_pendientes(conexion, solo: list[int] | None = None) -> list[dict]:
               AND selector_config->>'programa_anual' IS NULL
               AND (%(solo)s::bigint[] IS NULL OR id = ANY(%(solo)s::bigint[]))
               AND (
-                  ultima_ejecucion IS NULL
+                  %(forzar)s
+                  OR ultima_ejecucion IS NULL
                   OR ultima_ejecucion
                       < NOW() - make_interval(mins => COALESCE(frecuencia_scraping, 1440))
               )
             ORDER BY ultima_ejecucion NULLS FIRST, id
             """,
-            {"solo": solo},
+            {"solo": solo, "forzar": forzar},
         )
 
         return [
@@ -521,6 +532,7 @@ def ejecutar_fuentes_oficiales(
     terminar_antes_de: float,
     limite: int = LIMITE_FUENTES,
     solo_fuentes: list[int] | None = None,
+    forzar: bool = False,
 ) -> dict:
     """
     Extrae las convocatorias de las fuentes oficiales configuradas.
@@ -531,7 +543,7 @@ def ejecutar_fuentes_oficiales(
     conexion = conectar()
 
     try:
-        fuentes = fuentes_pendientes(conexion, solo_fuentes)
+        fuentes = fuentes_pendientes(conexion, solo_fuentes, forzar)
     finally:
         conexion.close()
 
@@ -547,7 +559,9 @@ def ejecutar_fuentes_oficiales(
     if not fuentes:
         print("Ninguna fuente cumple su frecuencia todavía.")
 
-    for fuente in fuentes:
+    for numero, fuente in enumerate(fuentes, start=1):
+        avance_paso(numero, len(fuentes), f"Leyendo {fuente['nombre']}")
+
         restante = terminar_antes_de - time.monotonic()
 
         if restante < SEGUNDOS_MIN_FUENTE:
@@ -559,6 +573,9 @@ def ejecutar_fuentes_oficiales(
         print("Fuente:", fuente["nombre"], f"(id {fuente['id']})")
 
         huella = listado_sin_cambios(fuente)
+        # Forzado: se lee completa aunque su listado no haya cambiado.
+        if huella is None and forzar:
+            huella = fuente["huella"] or ""
         if huella is None:
             anotar_fuente(fuente["id"], huella=None, completa=False)
             resultado["sin_cambios"] += 1
@@ -607,11 +624,19 @@ def ejecutar_ciclo(
     solo_fuentes: list[int] | None = None,
     con_descubrimiento: bool = True,
     max_noticias: int = MAX_NOTICIAS,
+    forzar_fuentes: bool = False,
+    origen: str = "AUTOMATICO",
 ) -> dict:
     terminar_antes_de = (
         time.monotonic()
         + SEGUNDOS_MAX_CICLO
     )
+
+    # Reloj de pared contra reloj monótono: si la laptop o WSL se
+    # suspenden, el monótono se detiene y el de pared no. La diferencia
+    # es el tiempo que el ciclo estuvo congelado.
+    inicio_pared = time.time()
+    inicio_monotonico = time.monotonic()
 
     # El administrador puede apagar el buscador y el motor desde la web.
     if not motor_activo():
@@ -673,6 +698,9 @@ def ejecutar_ciclo(
         .astimezone()
     )
 
+    borrar_avance()
+    marcar_avance(0, "Preparando", inicio=inicio.isoformat(), origen=origen, fuentes_forzadas=forzar_fuentes)
+
     try:
         print()
         print(
@@ -700,6 +728,7 @@ def ejecutar_ciclo(
         # =====================================================
 
         print()
+        marcar_avance(1, "Descubrimiento en internet")
         print(
             "FASE 1/6: DESCUBRIMIENTO"
         )
@@ -728,6 +757,7 @@ def ejecutar_ciclo(
         # =====================================================
 
         print()
+        marcar_avance(2, "Evaluación")
         print(
             "FASE 2/6: "
             "EVALUACIÓN AUTOMÁTICA"
@@ -772,6 +802,7 @@ def ejecutar_ciclo(
         # =====================================================
 
         print()
+        marcar_avance(3, "Extracción y publicación")
         print(
             "FASE 3/6: "
             "EXTRACCIÓN Y PUBLICACIÓN"
@@ -828,6 +859,7 @@ def ejecutar_ciclo(
         # =====================================================
 
         print()
+        marcar_avance(4, "Fuentes oficiales")
         print(
             "FASE 4/6: "
             "FUENTES OFICIALES"
@@ -838,6 +870,7 @@ def ejecutar_ciclo(
                 terminar_antes_de,
             limite=limite_fuentes,
             solo_fuentes=solo_fuentes,
+            forzar=forzar_fuentes,
         )
 
         print("Fuentes consultadas:", fuentes["consultadas"])
@@ -859,6 +892,7 @@ def ejecutar_ciclo(
         # =====================================================
 
         print()
+        marcar_avance(5, "Seguimiento de publicadas")
         print(
             "FASE 5/6: "
             "SEGUIMIENTO DE PUBLICADAS"
@@ -879,6 +913,7 @@ def ejecutar_ciclo(
         # =====================================================
 
         print()
+        marcar_avance(6, "Revalidación de pendientes")
         print(
             "FASE 6/6: "
             "REVALIDACIÓN DE PENDIENTES"
@@ -935,12 +970,35 @@ def ejecutar_ciclo(
             or seguimiento["errores"] > 0
         )
 
+        suspendido_segundos = max(
+            0,
+            round(
+                (time.time() - inicio_pared)
+                - (time.monotonic() - inicio_monotonico)
+            ),
+        )
+
         resultado = {
             "estado":
                 (
                     "COMPLETADO_CON_ADVERTENCIAS"
                     if advertencias
                     else "COMPLETADO"
+                ),
+
+            "origen":
+                origen,
+
+            "fuentes_forzadas":
+                forzar_fuentes,
+
+            # Más de 5 min congelado: el equipo se suspendió a media
+            # ejecución (no es un fallo del motor).
+            "suspendido_minutos":
+                (
+                    round(suspendido_segundos / 60)
+                    if suspendido_segundos > 300
+                    else 0
                 ),
 
             "inicio":
@@ -1014,9 +1072,17 @@ def ejecutar_ciclo(
             archivo,
         )
 
+        if resultado["suspendido_minutos"]:
+            print(
+                "Aviso: el equipo estuvo suspendido unos "
+                f"{resultado['suspendido_minutos']} minutos durante el ciclo."
+            )
+
         return resultado
 
     finally:
+        borrar_avance()
+
         liberar_lock(
             conexion_lock
         )
@@ -1075,6 +1141,12 @@ def main() -> None:
 
     parser.add_argument("--solo-fuentes", default=None, help="Ids separados por coma.")
     parser.add_argument("--sin-descubrimiento", action="store_true")
+    parser.add_argument(
+        "--forzar-fuentes",
+        action="store_true",
+        help="Lee todas las fuentes aunque no haya pasado su frecuencia (botón del panel).",
+    )
+    parser.add_argument("--origen", default="AUTOMATICO", choices=["AUTOMATICO", "MANUAL"])
     parser.add_argument("--resultado-json", default=None)
 
     args = parser.parse_args()
@@ -1086,6 +1158,8 @@ def main() -> None:
     resultado = ejecutar_ciclo(
         solo_fuentes=solo_fuentes,
         con_descubrimiento=not args.sin_descubrimiento,
+        forzar_fuentes=args.forzar_fuentes,
+        origen=args.origen,
 
         cantidad_google=max(
             1,
