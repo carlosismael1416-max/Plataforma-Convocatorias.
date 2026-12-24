@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import time
 import subprocess
@@ -345,6 +346,15 @@ def ejecutar_preview(
         "5",
     ]
 
+    # Archivo propio: el ciclo automático puede estar leyendo otra fuente.
+    import tempfile
+
+    descriptor, ruta_temporal = tempfile.mkstemp(prefix="scraping_enriquecer_", suffix=".json")
+    os.close(descriptor)
+    ruta = Path(ruta_temporal)
+    ruta.unlink()
+    comando += ["--salida", str(ruta)]
+
     print()
     print(
         "Ejecutando vista previa:"
@@ -379,22 +389,20 @@ def ejecutar_preview(
             )[-3000:]
         )
 
-    ruta = (
-        BASE_DIR
-        / "scraping_vista_previa.json"
-    )
-
     if not ruta.exists():
         raise RuntimeError(
             "No se generó "
             "scraping_vista_previa.json."
         )
 
-    datos = json.loads(
-        ruta.read_text(
-            encoding="utf-8"
+    try:
+        datos = json.loads(
+            ruta.read_text(
+                encoding="utf-8"
+            )
         )
-    )
+    finally:
+        ruta.unlink(missing_ok=True)
 
     if not isinstance(
         datos,
@@ -402,7 +410,7 @@ def ejecutar_preview(
     ):
         raise RuntimeError(
             "Formato inesperado en "
-            "scraping_vista_previa.json."
+            "la vista previa."
         )
 
     return datos
@@ -1132,6 +1140,27 @@ PALABRAS_GENERICAS_ORGANISMO = {
 }
 
 
+def pertenece_al_sitio(url: str, sitio_web: str) -> bool:
+    """
+    ¿La URL es del sitio del organismo (el mismo host o un subdominio)?
+    En un solo sentido: www.gob.mx/amexcid NO es de dgesui.ses.sep.gob.mx
+    (mismo_dominio sí los emparejaba porque compara en ambos sentidos).
+    Si el sitio tiene ruta (gob.mx/amexcid), la URL debe colgar de ella.
+    """
+    host = host_url(url)
+    host_sitio = host_url(sitio_web)
+
+    if not host or not host_sitio:
+        return False
+
+    if host != host_sitio and not host.endswith("." + host_sitio):
+        return False
+
+    ruta_sitio = urlparse(sitio_web).path.rstrip("/")
+
+    return not ruta_sitio or urlparse(url).path.startswith(ruta_sitio + "/") or urlparse(url).path.rstrip("/") == ruta_sitio
+
+
 def buscar_organismo_existente(
     fuente_url: str,
     fuente_nombre: str,
@@ -1164,7 +1193,7 @@ def buscar_organismo_existente(
         if (
             sitio_web
             and fuente_host
-            and mismo_dominio(
+            and pertenece_al_sitio(
                 fuente_url,
                 sitio_web,
             )

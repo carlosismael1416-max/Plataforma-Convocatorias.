@@ -48,7 +48,7 @@ class CicloTest(unittest.TestCase):
 
         sql, parametros = cursor.execute.call_args.args
         self.assertIn("id = ANY(%(solo)s::bigint[])", sql)
-        self.assertEqual(parametros, {"solo": [3, 5]})
+        self.assertEqual(parametros, {"solo": [3, 5], "forzar": False})
 
     def test_la_cli_convierte_la_lista(self):
         with mock.patch.object(carga_inicial, "ejecutar", return_value={"estado": "COMPLETADA"}) as ejecutar, \

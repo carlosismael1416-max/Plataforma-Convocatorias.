@@ -144,6 +144,8 @@ desktop.ini
 # ------------------------------------------------------------
 
 extractor/ciclo_automatico_ultimo.json
+extractor/ciclo_en_curso.json
+extractor/ciclo_manual.log
 extractor/descubrimiento_vista_previa.json
 extractor/descubrimiento_google_vista_previa.json
 extractor/google_news_url_cache.json

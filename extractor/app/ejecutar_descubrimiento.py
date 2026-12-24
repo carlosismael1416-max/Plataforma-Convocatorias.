@@ -17,6 +17,8 @@ from urllib.parse import (
 from dotenv import load_dotenv
 
 from app.descubrimiento.buscar_google_news import (
+    bing_habilitado,
+    buscar_bing_news,
     GoogleNewsError,
     buscar_google_news,
 )
@@ -141,6 +143,44 @@ CONSULTAS_GOOGLE = [
     ),
     (
         '"reto" innovación estudiantes convocatoria Yucatán'
+    ),
+    # Ampliación del 23-dic-2026: otros organismos que financian a
+    # instituciones de educación superior, docentes y estudiantes.
+    (
+        '"convocatoria" PRODEP profesores'
+    ),
+    (
+        '"convocatoria" ANUIES'
+    ),
+    (
+        '"convocatoria" AMEXCID becas'
+    ),
+    (
+        '"convocatoria" "educación superior" apoyo proyectos'
+    ),
+    (
+        '"convocatoria" "Instituto Tecnológico" proyectos'
+    ),
+    (
+        '"premio" ciencia tecnología convocatoria México'
+    ),
+    (
+        '"Fundación" convocatoria proyectos investigación México'
+    ),
+    (
+        '"convocatoria" becas posgrado México'
+    ),
+    (
+        '"convocatoria" emprendimiento innovación universitarios México'
+    ),
+    (
+        'convocatoria México (OEA OR UNESCO OR "British Council" OR "Unión Europea") investigación'
+    ),
+    (
+        '"Horizonte Europa" México convocatoria'
+    ),
+    (
+        'Yucatán convocatoria ciencia (CONCYTEY OR SIIES OR "Ciencia Yucatán")'
     ),
 ]
 CONSULTAS_GOOGLE = [
@@ -593,28 +633,41 @@ def descubrir_google(
             consulta
         )
 
-        try:
-            resultados = (
-                buscar_google_news(
-                    consulta=consulta,
-                    cantidad=cantidad,
+        # Google Noticias y, si está encendido, Bing Noticias. Si uno
+        # falla, la consulta sigue con lo que trajo el otro.
+        buscadores = [("Google", buscar_google_news)]
+        if bing_habilitado():
+            buscadores.append(("Bing", buscar_bing_news))
+
+        resultados = []
+
+        for nombre_buscador, buscador in buscadores:
+            try:
+                resultados.extend(
+                    buscador(
+                        consulta=consulta,
+                        cantidad=cantidad,
+                    )
                 )
-            )
 
-        except GoogleNewsError as error:
-            print(
-                "ERROR:",
-                error,
-            )
+            except GoogleNewsError as error:
+                print(
+                    f"ERROR ({nombre_buscador}):",
+                    error,
+                )
 
-            errores.append({
-                "consulta":
-                    consulta,
+                errores.append({
+                    "consulta":
+                        consulta,
 
-                "error":
-                    str(error),
-            })
+                    "buscador":
+                        nombre_buscador,
 
+                    "error":
+                        str(error),
+                })
+
+        if not resultados:
             continue
 
         print(

@@ -195,6 +195,8 @@ backups/
 
 # Salidas del ciclo automático
 ciclo_automatico_ultimo.json
+ciclo_en_curso.json
+ciclo_manual.log
 descubrimiento_vista_previa.json
 descubrimiento_google_vista_previa.json
 google_news_url_cache.json

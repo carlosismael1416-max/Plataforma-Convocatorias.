@@ -432,6 +432,13 @@ class ConvocatoriasSpider(scrapy.Spider):
             ruta = parsed.path.rstrip("/")
             ruta_min = ruta.lower()
 
+            # Enlaces con parámetros (gob.mx agrega «?state=published») se
+            # aceptan sin ellos solo si cuelgan de las rutas configuradas de
+            # la fuente; los demás siguen fuera (filtros, buscadores).
+            if parsed.query and any(ruta.startswith(r + "/") for r in self.rutas):
+                url = parsed._replace(query="").geturl()
+                parsed = urlparse(url)
+
             if (
                 parsed.scheme not in ("http", "https")
                 or (parsed.hostname or "").removeprefix("www.") != self.dominio
@@ -699,6 +706,14 @@ class ConvocatoriasSpider(scrapy.Spider):
             )
 
     def parse_detalle(self, response, titulo_enlace):
+
+        # Una convocatoria retirada puede redirigir a su categoría o a otro
+        # listado: esa página no es una convocatoria (app/paginas_listado.py).
+        from app.paginas_listado import es_pagina_de_listado
+
+        if es_pagina_de_listado(response.url):
+            print(f"Omitida (página de listado, no convocatoria): {response.url}")
+            return
 
         # Extraer los datos de la convocatoria.
         resultado = extraer_detalle(

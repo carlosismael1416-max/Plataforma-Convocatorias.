@@ -74,6 +74,9 @@
 
         @include('filament.admin.carga-inicial')
 
+        {{-- Barra de progreso del ciclo (botón o automático). --}}
+        <livewire:progreso-ciclo />
+
         {{-- Motor: último ciclo automático --}}
         <section class="dd-card dd-motor">
             <div @class(['dd-motor-cab', 'dd-motor-caido' => ! $motorActivo || ! $apiDisponible || $ciclo === null])>

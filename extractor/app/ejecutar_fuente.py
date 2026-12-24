@@ -282,7 +282,7 @@ def analizar_resultados(
         elif estado == "YA_EXISTE":
             duplicados += 1
 
-        elif estado in {"ANTERIOR_AL_HISTORIAL", "FUERA_DEL_RANGO", "NO_ES_OPORTUNIDAD"}:
+        elif estado in {"ANTERIOR_AL_HISTORIAL", "FUERA_DEL_RANGO", "NO_ES_OPORTUNIDAD", "PAGINA_LISTADO"}:
             # Fuera de los años pedidos, o un enlace del menú del sitio que
             # no es una oportunidad: se omite sin que cuente como error.
             duplicados += 1
@@ -630,15 +630,17 @@ def ejecutar_fuente(
 
     inicio = time.monotonic()
 
-    archivo_salida = (
-        BASE_DIR
-        / (
-            "scraping_guardado.json"
-            if guardar
-            else
-            "scraping_vista_previa.json"
-        )
+    # Archivo propio de esta ejecución: si el ciclo automático y una
+    # extracción manual corren a la vez, cada una lee su resultado.
+    import tempfile
+
+    descriptor, ruta_temporal = tempfile.mkstemp(
+        prefix=f"scraping_fuente{fuente['id']}_",
+        suffix=".json",
     )
+    os.close(descriptor)
+    archivo_salida = Path(ruta_temporal)
+    archivo_salida.unlink()
 
     comando = [
         sys.executable,
@@ -652,6 +654,8 @@ def ejecutar_fuente(
         fuente["url_base"],
         "--limite",
         str(limite),
+        "--salida",
+        str(archivo_salida),
     ]
 
     if guardar:
@@ -716,6 +720,19 @@ def ejecutar_fuente(
                 guardar,
             )
         )
+
+        # El spider salta sin abrir las ya registradas (app/spiders/
+        # convocatorias.py las anuncia al cerrar). Se suman a encontradas
+        # y duplicadas: «0 encontradas» parecía que la fuente no tenía nada.
+        import re
+
+        conocidas = re.search(
+            r"Ya registradas \(omitidas\): (\d+)",
+            resultado.stdout or "",
+        )
+        if conocidas:
+            estadisticas["total"] += int(conocidas.group(1))
+            estadisticas["duplicados"] += int(conocidas.group(1))
 
         estado = completar_ejecucion(
             ejecucion_id=
@@ -858,6 +875,9 @@ def ejecutar_fuente(
             print(detalle)
 
         return 1
+
+    finally:
+        archivo_salida.unlink(missing_ok=True)
 
 
 def main():

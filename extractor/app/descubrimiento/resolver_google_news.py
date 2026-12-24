@@ -121,6 +121,20 @@ def resolver_google_news(
             "error": None,
         }
 
+    # Notas de otro buscador (Bing): ya traen la dirección real.
+    if "news.google.com" not in url_google:
+        dominio = dominio_de(url_google)
+
+        return {
+            "estado": "RESUELTO",
+            "url_original": url_google,
+            "dominio": dominio,
+            "coincide_dominio": dominio_coincide(dominio, dominio_esperado),
+            "desde_cache": False,
+            "intentos": 0,
+            "error": None,
+        }
+
     cache = (
         cargar_cache()
         if usar_cache

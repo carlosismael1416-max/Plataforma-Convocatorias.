@@ -1491,7 +1491,8 @@
                                                 {{
                                                     $eventoApi
                                                         ->fecha_envio
-                                                        ?->format(
+                                                        ?->timezone('America/Merida')
+                                                        ->format(
                                                             'd/m/Y H:i:s'
                                                         )
                                                     ?? '—'
@@ -1753,7 +1754,8 @@
                                 {{
                                     $ejecucion
                                         ->fecha_inicio
-                                        ?->format(
+                                        ?->timezone('America/Merida')
+                                        ->format(
                                             'd/m/Y H:i:s'
                                         )
                                     ?? '—'
@@ -1771,7 +1773,8 @@
                                 {{
                                     $ejecucion
                                         ->fecha_fin
-                                        ?->format(
+                                        ?->timezone('America/Merida')
+                                        ->format(
                                             'd/m/Y H:i:s'
                                         )
                                     ?? 'En curso'

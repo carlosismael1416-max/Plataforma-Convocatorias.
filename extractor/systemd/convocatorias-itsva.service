@@ -9,7 +9,7 @@ User=vanessa
 Group=vanessa
 WorkingDirectory=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor
 
-ExecStart=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/.venv/bin/python -m app.ejecutar_ciclo_automatico --cantidad-google 6 --max-dominios 5 --max-publicaciones 5
+ExecStart=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/.venv/bin/python -m app.ejecutar_ciclo_automatico --cantidad-google 10 --max-dominios 5 --max-publicaciones 10
 # Si el ciclo falla, queda en la bitácora y el dashboard del admin lo muestra.
 ExecStopPost=/home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/.venv/bin/python /home/vanessa/proyectos/Plataforma_Convocatorias_Vanessa/extractor/scripts/registrar_fallo_ciclo.py
 
